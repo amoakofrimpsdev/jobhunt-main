@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, ExternalLink, FileText, Minus, Users, X } from "lucide-react";
+import { Check, ExternalLink, FileText, Minus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ago, api, BAND, payLabel, STATUS_LABEL, WORK_LABEL } from "@/lib/client";
-import { peopleSearches } from "@/lib/people";
 import { ATS_LABEL, LEVEL_LABEL, TRACK_STATUSES, type JobDetail, type TrackStatus } from "@/lib/types";
 import { MatchRing, VisaBadges } from "./JobCard";
 import { JobWriting } from "./JobWriting";
+import { People } from "./People";
 
 const EVIDENCE_LABEL: Record<string, string> = {
   sponsorship: "On sponsorship",
@@ -49,6 +49,12 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
     if (!job) return;
     await api("/api/track", { method: "POST", body: JSON.stringify({ jobId: job.id, status, notes: withNotes }) });
     setJob({ ...job, status, notes: withNotes ?? job.notes });
+    onChanged();
+  }
+
+  /** Writing to someone puts an untracked job in the tracker. */
+  function peopleChanged() {
+    setJob((j) => j && { ...j, status: j.status ?? "saved" });
     onChanged();
   }
 
@@ -184,21 +190,7 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
                 </section>
               )}
 
-              <section className="mt-6 rounded-xl bg-lavender p-6 text-ink">
-                <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Users size={16} /> People at {job.company}</h3>
-                <p className="mt-1 text-[13px] text-ink/75">Each button opens a LinkedIn people search in your browser, signed in as you. Jobhunt reads nothing from LinkedIn.</p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {peopleSearches(job).map((s) => (
-                    <a key={s.key} href={s.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-md bg-canvas px-4 py-3 transition-colors hover:bg-paper">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-semibold">{s.label}</span>
-                        <span className="block truncate text-[12px] text-muted">{s.hint}</span>
-                      </span>
-                      <ExternalLink size={14} className="shrink-0 text-muted" />
-                    </a>
-                  ))}
-                </div>
-              </section>
+              <People jobId={job.id} company={job.company} status={job.status} onChanged={peopleChanged} />
 
               <JobWriting jobId={job.id} />
 

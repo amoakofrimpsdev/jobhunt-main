@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     ".cache/**",
     "website/.next/**",
     "website/next-env.d.ts",
+    "website/src/from-app/**",
   ]),
 ]);
 

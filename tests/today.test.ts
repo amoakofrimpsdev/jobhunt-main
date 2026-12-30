@@ -120,6 +120,41 @@ test("a backup puts back the profile, tracker, notes and answers, even into a ne
   copy.close();
 });
 
+test("someone written to is kept, brought up once after a week, and backed up", async () => {
+  const contacts = await import("../src/lib/contacts");
+  store.addBoard("greenhouse", "peopleco", "Peopleco");
+  const b = { id: (store.db().prepare("SELECT id FROM boards WHERE slug = 'peopleco'").get() as { id: number }).id, ats: "greenhouse" as const, slug: "peopleco" };
+  const row = ingest.toJobRow(b, raw("1", { company: "Peopleco", descriptionHtml: "<p>Reports to the Head of Platform.</p>" }));
+  store.saveBoardListing(b.id, [row]);
+  const job = row.id;
+  assert.equal(contacts.addContact("nothing", "peer", ""), false);
+  assert.equal(contacts.addContact(job, "peer", "Sam Example"), true);
+  // The job is in the tracker now, so a refresh never clears it out.
+  assert.equal(store.jobDetail(job)!.status, "saved");
+  const people = contacts.peopleFor(job)!;
+  assert.equal(people.steps.find((s) => s.key === "manager")!.searches[0].label, "Head of Platform");
+  assert.equal(people.contacts[0].name, "Sam Example");
+  const week = Date.now() + 7 * 86_400_000 + 1000;
+  assert.equal(contacts.dueContacts().length, 0);
+  assert.deepEqual(contacts.dueContacts(week).map((c) => [c.name, c.company]), [["Sam Example", "Peopleco"]]);
+  store.track(job, "rejected");
+  assert.equal(contacts.dueContacts(week).length, 0);
+  store.track(job, "applied");
+  backup.makeBackup("2026-02-02");
+  contacts.removeContact(people.contacts[0].id);
+  assert.equal(contacts.dueContacts(week).length, 0);
+  backup.restoreBackup("2026-02-02");
+  assert.equal(contacts.dueContacts(week).length, 1);
+  contacts.setContactDone(people.contacts[0].id, true);
+  assert.equal(contacts.dueContacts(week).length, 0);
+  // A backup from before this table still goes back.
+  const sqlite = process.getBuiltinModule("node:sqlite");
+  const old = new sqlite.DatabaseSync(join(dir, "backups", "2026-02-02", "jobhunt.db"));
+  old.exec("DROP TABLE contacts");
+  old.close();
+  backup.restoreBackup("2026-02-02");
+});
+
 test("a resume tailored for one employer is not sent to another", async () => {
   const { resumeFits } = await import("../src/lib/resumes");
   const add = store.db().prepare("INSERT INTO resumes (id, name, source, path, text, skills, titles, years, added_at) VALUES (?, ?, 'upload', '', 'x', '[\"python\"]', '[\"Software Engineer\"]', 1, '')");

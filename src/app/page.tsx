@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, ExternalLink, FileText, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FollowUps } from "@/components/FollowUps";
 import { MatchRing, VisaBadges } from "@/components/JobCard";
 import { JobDrawer } from "@/components/JobDrawer";
 import { api, payLabel, postedLabel, REFRESHED_EVENT, refreshIfStale, STATUS_LABEL, WORK_LABEL } from "@/lib/client";
@@ -92,6 +93,7 @@ export default function Today() {
       </section>
 
       {error && <p className="mt-6 rounded-lg bg-[#ffe0dc] px-4 py-3 text-[14px] text-[#8a1f14]" role="alert">{error}</p>}
+      <FollowUps onOpen={setOpen} changed={open} />
       {!data && !error && <div className="mt-8 space-y-3">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[132px] animate-pulse rounded-lg bg-surface-card" />)}</div>}
 
       {data && !jobs.length && (

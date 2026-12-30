@@ -13,7 +13,7 @@ To try `/admin` locally, put `ADMIN_PASSWORD=` and twelve or more characters in 
 
 ## Putting it live (Vercel, once)
 
-1. **Settings → Build and Deployment → Root Directory**: `website`. Leave "Include files outside the root directory" on: the page runs the app's own posting reader from `../src/lib/parse`.
+1. **Settings → Build and Deployment → Root Directory**: `website`. Leave "Include files outside the root directory" on: the build copies the app's own posting reader from `../src/lib/parse`.
 2. **Storage → Upstash → Redis**: create a store and connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 3. **Settings → Environment Variables**: add `ADMIN_PASSWORD`, twelve characters or more.
 4. Redeploy. `/admin` says what is missing if a step was skipped.

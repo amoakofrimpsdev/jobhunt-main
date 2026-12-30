@@ -31,3 +31,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The desktop app's startup code must not end up in the site.
+      - run: test ! -e .next/server/instrumentation.js

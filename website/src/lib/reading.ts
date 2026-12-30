@@ -1,5 +1,6 @@
-// The app's own posting reader (../../../src/lib/parse), as the "small print" demo shows it.
-import { parseStatements, visaBlocker, type BlockerReason } from "../../../src/lib/parse/statements";
+// The app's own posting reader, as the "small print" demo shows it. src/from-app is copied from the app before every
+// dev, build and test run (package.json, "from-app"), so it is never edited here.
+import { parseStatements, visaBlocker, type BlockerReason } from "../from-app/parse/statements";
 
 export type Reading = { verdict: "no" | "ask" | "yes" | "clear"; title: string; why: string; quote: string };
 

@@ -39,6 +39,27 @@ function Switch({ on, onChange, title, children }: { on: boolean; onChange: (v: 
   );
 }
 
+/** A list of names typed one at a time. */
+function Names({ id, label, hint, placeholder, values, onChange }: { id: string; label: string; hint: string; placeholder: string; values: string[]; onChange: (v: string[]) => void }) {
+  const [text, setText] = useState("");
+  function add() {
+    const t = text.trim();
+    if (t && !values.some((v) => v.toLowerCase() === t.toLowerCase())) onChange([...values, t]);
+    setText("");
+  }
+  return (
+    <div>
+      <label className="eyebrow text-muted" htmlFor={id}>{label}</label>
+      <p className="mt-1 text-[13px] text-muted">{hint}</p>
+      <form className="mt-3 flex max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <input id={id} className="field" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
+        <button className="btn btn-secondary !h-11" disabled={!text.trim()}>Add</button>
+      </form>
+      <Tags values={values} label={(v) => v} onRemove={(v) => onChange(values.filter((x) => x !== v))} />
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const os = useOs();
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
@@ -210,6 +231,11 @@ export default function ProfilePage() {
                 {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
               </select>
             </div>
+          </section>
+
+          <section className="space-y-6">
+            <Names id="schools" label="Schools" hint="Read from your resumes. Used to find people from your school at a company, on LinkedIn." placeholder="Your university, as LinkedIn writes it" values={profile.schools ?? []} onChange={(v) => patch({ schools: v })} />
+            <Names id="employers" label="Past employers" hint="The same, for people you share an employer with." placeholder="A company you worked at" values={profile.employers ?? []} onChange={(v) => patch({ employers: v })} />
           </section>
 
           <section className="grid gap-3 md:grid-cols-2">

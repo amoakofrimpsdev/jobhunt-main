@@ -14,7 +14,7 @@ No account, no database server, no AI key. Your profile, resumes, answers and tr
 - **Ranks them for you.** A match percent built from role, skills and level, with the reason for every number. No model involved: the same profile and posting always give the same score.
 - **Knows about work authorization.** Marks employers with recent H-1B filings, employers licensed to sponsor UK Skilled Worker visas, likely cap-exempt employers and E-Verify employers, and catches postings that ask for citizenship, US-person status or a clearance, refuse OPT or CPT, or say they will not sponsor, quoting the posting's own words.
 - **Picks the resume.** Keep several resumes (or point it at a folder). Each job shows which one fits best and why.
-- **Finds the people.** One click opens a LinkedIn search for your connections at the company, friends of friends, recruiters, or the likely hiring manager.
+- **Tells you who to write to.** For each job, in order: people you know there, people from your school, people from your past employers, someone doing the job, the hiring manager, then recruiters. Each opens a LinkedIn search and has a short note to copy. Mark who you wrote to, and Today reminds you once after a week.
 - **Fills applications.** A Chrome extension fills the form, attaches the right resume, and remembers what you type so the next form needs less of you. It never presses Submit.
 - **Writes with AI, if you want it.** Explain your fit, tailor a resume, draft a cover letter or an outreach message, using a model on your own machine, your own API key, or Claude Desktop.
 - **Alerts you.** Save any search as an alert. New jobs that match show up on the Alerts page and as a notification on your Mac.
@@ -167,7 +167,7 @@ src/app/         the screens: Jobs (/), /alerts, /tracker, /profile, /sources, /
 src/app/api/     local JSON routes the screens, the extension and the connector call
 src/components/  Nav, JobCard, JobDrawer, JobWriting
 src/lib/         store (SQLite), sources and sources-more (board readers), collections, parse,
-                 taxonomy, match, ingest, alerts, resumes, export, ai, connector, ext, answers, people
+                 taxonomy, match, ingest, alerts, resumes, export, ai, connector, ext, answers, people, contacts
 data/            board directory, collections, H-1B table, skill and job-title taxonomies
 extension/       the Chrome extension: engine.js (finds, fills and records fields),
                  content.js (the page side and its pill), view.js + sidepanel.js (the panel),
@@ -204,7 +204,7 @@ The tests use Node's own test runner. They need no network (a fake one answers e
 |---|---|
 | `parse.test.ts` | Reading a posting: sponsorship, citizenship, clearance and E-Verify statements (US and UK wording), level, years, pay in dollars and pounds, work model, country, and HTML made safe |
 | `match.test.ts` | Skills and job-title taxonomies, the match score and its caps, company-name matching, H-1B and cap-exempt lookups, resume reading |
-| `sources.test.ts` | Recognising a careers link on every provider, CampusMesh's student-job filter, NHS pay, LinkedIn search links, alert summaries, PDF and Word export, the phone door's rules |
+| `sources.test.ts` | Recognising a careers link on every provider, CampusMesh's student-job filter, NHS pay, who to write to and the LinkedIn search links, schools and employers read from resumes, alert summaries, PDF and Word export, the phone door's rules |
 | `store.test.ts` | The database: reading a board in, closing what disappears, posting dates, scoring, country and other filters, tracker, alerts, the extension's pairing code |
 | `extension.test.ts` | The extension's form engine: what a question asks and which option answers it |
 | `upgrade.test.ts` | The one-time database upgrade run before the app starts: the same statements as the app's, and an interrupted database brought up to date |

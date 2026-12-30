@@ -33,7 +33,7 @@ export function makeBackup(name = today()): void {
   rmSync(part, { recursive: true, force: true });
   mkdirSync(part, { recursive: true, mode: 0o700 });
   withFile(join(part, "jobhunt.db"), () => {
-    for (const t of ["applications", "documents", "answers", "alerts", "resumes", "boards", "collections"]) d.exec(`CREATE TABLE copy.${t} AS SELECT * FROM main.${t}`);
+    for (const t of ["applications", "contacts", "documents", "answers", "alerts", "resumes", "boards", "collections"]) d.exec(`CREATE TABLE copy.${t} AS SELECT * FROM main.${t}`);
     d.exec(`CREATE TABLE copy.meta AS SELECT * FROM main.meta WHERE ${META}`);
     d.exec(`CREATE TABLE copy.jobs AS SELECT * FROM main.jobs WHERE ${MINE}`);
   });
@@ -69,6 +69,7 @@ export function restoreBackup(name: string): void {
     };
     const put = (t: string, how: string, skip: string[] = [], where = "") => {
       const c = columns(t, skip).join(", ");
+      if (!c) return; // the backup is from before this table
       d.exec(`INSERT OR ${how} INTO main.${t} (${c}) SELECT ${c} FROM copy.${t} AS b ${where}`);
     };
     put("boards", "IGNORE", ["id"]);
@@ -80,6 +81,7 @@ export function restoreBackup(name: string): void {
     d.exec(`INSERT OR IGNORE INTO main.jobs (board_id, ${c.join(", ")}) SELECT mine.id, ${c.map((x) => `j.${x}`).join(", ")} FROM copy.jobs j
       JOIN copy.boards b ON b.id = j.board_id JOIN main.boards mine ON mine.ats = b.ats AND mine.slug = b.slug`);
     put("applications", "REPLACE", [], "WHERE job_id IN (SELECT id FROM main.jobs)");
+    put("contacts", "REPLACE", [], "WHERE job_id IN (SELECT id FROM main.jobs)");
     put("answers", "REPLACE");
     put("meta", "REPLACE");
     put("resumes", "REPLACE");
