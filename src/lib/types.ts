@@ -100,12 +100,15 @@ export type Profile = {
   /** The countries the feed shows. */
   region: Region;
   resumeName: string | null;
+  /** For LinkedIn searches. null: read from the resumes (src/lib/people.ts). */
+  schools: string[] | null;
+  employers: string[] | null;
   updatedAt: string | null;
 };
 
 export const EMPTY_PROFILE: Profile = {
   name: "", targetTitles: [], skills: [], years: null, level: null, locations: [], remoteOk: true,
-  needsSponsorship: false, region: "us", resumeName: null, updatedAt: null,
+  needsSponsorship: false, region: "us", resumeName: null, schools: null, employers: null, updatedAt: null,
 };
 
 export type MatchPart = { key: "role" | "skills" | "level"; label: string; score: number | null; reasons: string[] };
@@ -169,6 +172,11 @@ export type JobDetail = JobCard & {
   /** How each resume in the library scores on this job, best first. Empty when the library is empty. */
   resumes: ResumeFit[];
 };
+
+export type PeopleStep = { key: "known" | "school" | "coworker" | "peer" | "manager" | "recruiter"; title: string; why: string; searches: Array<{ label: string; url: string }>; message: string };
+/** Someone the person wrote to about a job. */
+export type Contact = { id: string; jobId: string; kind: string; name: string; sentAt: string; doneAt: string | null };
+export type DueContact = Contact & { title: string; company: string };
 
 export type DocumentKind = "fit" | "resume" | "cover" | "message";
 export const DOCUMENT_KINDS: DocumentKind[] = ["fit", "resume", "cover", "message"];

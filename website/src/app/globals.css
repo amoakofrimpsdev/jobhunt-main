@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* The app's own tokens (../../../src/app/globals.css), so the site and the app read as one thing. */
+@theme {
+  --color-canvas: #fffaf0;
+  --color-surface-soft: #faf5e8;
+  --color-surface-card: #f5f0e0;
+  --color-surface-strong: #ebe6d6;
+  --color-paper: #ffffff;
+  --color-ink: #0a0a0a;
+  --color-body: #3a3a3a;
+  --color-muted: #6a6a6a;
+  --color-hairline: #e7e1d0;
+  --color-pink: #ff4d8b;
+  --color-teal: #1a3a3a;
+  --color-lavender: #b8a4ed;
+  --color-peach: #ffb084;
+  --color-ochre: #e8b94a;
+  --color-mint: #a4d4c5;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-display-face), var(--font-inter), -apple-system, sans-serif;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+
+html { background: var(--color-canvas); scroll-padding-top: 88px; interpolate-size: allow-keywords; }
+body { background: var(--color-canvas); color: var(--color-body); font-family: var(--font-sans); font-size: 17px; line-height: 1.55; overflow-x: clip; }
+::selection { background: var(--color-lavender); color: var(--color-ink); }
+:focus-visible { outline: 3px solid var(--color-pink); outline-offset: 3px; border-radius: 6px; }
+button { cursor: pointer; }
+
+@layer components {
+  .display { font-family: var(--font-display); font-weight: 500; color: var(--color-ink); letter-spacing: -0.04em; line-height: 0.98; text-wrap: balance; }
+  .wrap { margin-inline: auto; width: 100%; max-width: 1240px; padding-inline: clamp(20px, 4vw, 48px); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 14px; font-size: 16px; font-weight: 600; line-height: 1.1; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--ease-out-soft); }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn-ink { background: var(--color-ink); color: #fff; }
+  .btn-ink:hover:not(:disabled) { background: #2b2b2b; }
+  .btn-line { background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-hairline); }
+  .btn-line:hover:not(:disabled) { border-color: var(--color-ink); }
+  .btn-sm { min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+  .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500; border: 1px solid currentColor; transition: background-color 0.2s, color 0.2s; }
+  .field { width: 100%; min-height: 48px; padding: 11px 14px; border-radius: 12px; border: 1px solid #cfc8b4; background: var(--color-paper); color: var(--color-ink); font-size: 16px; line-height: 1.5; }
+  .field::placeholder { color: #77725f; }
+  .field:focus { outline: none; border-color: var(--color-ink); box-shadow: 0 0 0 3px rgb(10 10 10 / 0.12); }
+  /* Full-bleed colour blocks that slide over one another. */
+  .slab { position: relative; border-radius: clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px) 0 0; margin-top: calc(-1 * clamp(28px, 4vw, 56px)); padding-block: clamp(80px, 11vw, 160px); }
+  .link { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .link:hover { text-decoration-color: var(--color-pink); }
+  .panel { background: var(--color-paper); border: 1px solid var(--color-hairline); border-radius: 20px; }
+}
+
+details::details-content { height: 0; overflow: clip; transition: height 0.35s var(--ease-out-soft), content-visibility 0.35s allow-discrete; }
+details[open]::details-content { height: auto; }
+details summary { list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+details .plus { transition: transform 0.3s var(--ease-out-soft); }
+details[open] .plus { transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content { animation: none !important; transition: none !important; }
+}

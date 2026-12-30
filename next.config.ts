@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // build. The database and the other build folders must stay out: the database alone is hundreds of megabytes.
   // The patterns also match inside node_modules, so none of them may name a folder a package uses (dist, src, legacy).
   outputFileTracingExcludes: {
-    "/*": ["./.data/**/*", "./.cache/**/*", "./dist/*.dmg", "./desktop/**/*"],
+    "/*": ["./.data/**/*", "./.cache/**/*", "./dist/*.dmg", "./desktop/**/*", "./website/**/*"],
   },
   outputFileTracingIncludes: {
     "/api/resume": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],

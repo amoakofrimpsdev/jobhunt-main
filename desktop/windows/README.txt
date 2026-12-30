@@ -5,15 +5,21 @@ Jobhunt finds jobs straight from employers' own job boards, ranks them against y
 profile, and tracks your applications. Everything stays on your computer.
 
 START
-1. Unzip the whole folder somewhere (for example Documents\Jobhunt). Keep Jobhunt.exe
-   and the "app" folder together.
+1. Right-click the zip, choose "Extract All", and put the folder somewhere to keep it
+   (for example Documents). Keep Jobhunt.exe and the "app" folder together. Jobhunt
+   cannot run from inside the zip.
 2. Double-click Jobhunt.exe.
    - Windows may say "Windows protected your PC" because the app is not signed:
      click "More info", then "Run anyway".
    - If Windows Defender Firewall asks about Jobhunt: click Allow (private networks)
      if you want to use Jobhunt on your phone, otherwise Cancel.
-3. Jobhunt opens in your web browser. Keep the small black window open while you use
-   it; close that window to quit.
+3. Jobhunt opens in your web browser. Keep the small window open while you use it;
+   close that window to quit.
+
+UPDATING FROM AN EARLIER VERSION
+Close the old Jobhunt window, unzip the new folder, and open Jobhunt.exe from it. Your
+jobs, tracker, resumes and settings are kept elsewhere (see YOUR DATA), so the old folder
+can then be deleted. If you use the Claude Desktop connector, connect it again in Settings.
 
 FIRST STEPS
 - Profile: add the job titles you want and your skills (or upload your resume), set
@@ -45,6 +51,9 @@ Settings lets Jobhunt write cover letters and tailor resumes with a model on you
 computer (Ollama, LM Studio), your own Anthropic or OpenAI key, or Claude Desktop.
 Keys are encrypted with your Windows sign-in: another account, or a copy of the file
 on another computer, cannot read them.
+
+IF SOMETHING GOES WRONG
+%LOCALAPPDATA%\Jobhunt\jobhunt.log says what happened. Read it before you share it.
 
 YOUR DATA
 Everything is in %LOCALAPPDATA%\Jobhunt (paste that into the File Explorer address bar).

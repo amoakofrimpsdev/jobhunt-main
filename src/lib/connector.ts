@@ -1,6 +1,6 @@
 // The Claude Desktop connector, app side: where the connector finds the running app, the entry written into Claude
 // Desktop's own config when the person asks for it, and what each connector tool answers.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeDesktopPrompt, jobBrief, unsupportedClaims } from "./ai";
@@ -15,8 +15,20 @@ type Args = Record<string, unknown>;
 
 // ---------------------------------------------------------------- Claude Desktop's config
 
+/** On Windows, a Claude Desktop installed as a packaged app (MSIX) reads its own copy of the Roaming folder, not the
+ *  real one (github.com/anthropics/claude-code/issues/26073). Its folder is there only when that is so. */
+export function windowsClaudeFolder(local: string, roaming: string): string {
+  try {
+    for (const name of readdirSync(join(local, "Packages"))) {
+      const own = join(local, "Packages", name, "LocalCache", "Roaming", "Claude");
+      if (name.startsWith("Claude_") && existsSync(own)) return own;
+    }
+  } catch { /* no packaged apps */ }
+  return join(roaming, "Claude");
+}
+
 const claudeConfigFile = () =>
-  process.platform === "win32" ? join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "Claude", "claude_desktop_config.json")
+  process.platform === "win32" ? join(windowsClaudeFolder(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), process.env.APPDATA ?? join(homedir(), "AppData", "Roaming")), "claude_desktop_config.json")
   : process.platform === "darwin" ? join(homedir(), "Library", "Application Support", "Claude", "claude_desktop_config.json")
   : join(homedir(), ".config", "Claude", "claude_desktop_config.json");
 
@@ -29,7 +41,8 @@ function command(): { command: string; args: string[] } {
 function readConfig(file: string): Record<string, unknown> {
   if (!existsSync(file)) return {};
   try {
-    const v = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    // Claude Desktop on Windows can leave the file empty.
+    const v = JSON.parse(readFileSync(file, "utf8").trim() || "{}") as unknown;
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch {
     throw new Error(`Claude Desktop's config file (${file}) is not valid JSON, so Jobhunt left it alone. Fix or remove it, then try again.`);

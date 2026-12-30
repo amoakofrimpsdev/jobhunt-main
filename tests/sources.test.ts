@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { inflateRawSync } from "node:zlib";
 import { summarize } from "../src/lib/alerts";
 import { toDocx, toPdf } from "../src/lib/export";
-import { companyTerm, likelyManager, peopleSearches } from "../src/lib/people";
+import { companyTerm, likelyManager, pastIn, peopleSteps, plainTitle, statedManager, statedTeam } from "../src/lib/people";
 import { detectBoard } from "../src/lib/sources";
 import { campusmeshFits, studentFriendly } from "../src/lib/collections";
 import { forTests as uk } from "../src/lib/sources-uk";
@@ -82,23 +82,59 @@ test("phone access lets in only private networks and keeps the computer's settin
   }
 });
 
-test("LinkedIn people searches are plain links to LinkedIn", () => {
+const role = { company: "Wyzant, Inc.", title: "Software Engineer II, Payments (Remote)", department: "", posting: "", skills: ["Python", "SQL", "React"], applied: false };
+
+test("who to write to: people you know first, recruiters last, each a plain link to LinkedIn", () => {
   assert.equal(companyTerm("Acme, Inc."), "Acme");
   assert.equal(likelyManager("Senior Software Engineer", ""), "engineering manager");
   assert.equal(likelyManager("Data Analyst", ""), "analytics manager");
-  const searches = peopleSearches({ company: "Wyzant, Inc.", title: "Software Engineer", department: "" });
-  assert.deepEqual(searches.map((s) => s.key), ["first", "second", "recruiters", "manager"]);
-  for (const s of searches) {
-    const u = new URL(s.url);
-    assert.equal(u.origin + u.pathname, "https://www.linkedin.com/search/results/people/");
-    assert.ok(u.searchParams.get("keywords")!.startsWith('"Wyzant"'));
-    assert.equal(u.searchParams.get("company"), "Wyzant");
-    // Spaces are %20: LinkedIn reads a "+" as a plus sign.
-    assert.ok(!s.url.includes("+"));
+  assert.equal(plainTitle(role.title), "Software Engineer");
+  assert.equal(plainTitle("AIML - ML Researcher, AFM"), "ML Researcher");
+  assert.equal(plainTitle("Internship"), "Internship");
+  assert.equal(plainTitle("Summer 2027 Internship - Data Relations Intern"), "Data Relations");
+  const none = peopleSteps(role, { schools: [], employers: [] });
+  assert.deepEqual(none.map((s) => s.key), ["known", "peer", "manager", "recruiter"]);
+  const steps = peopleSteps(role, { schools: ["Testwell University"], employers: ["Northwind Traders, Inc.", "Wyzant"] });
+  assert.deepEqual(steps.map((s) => s.key), ["known", "school", "coworker", "peer", "manager", "recruiter"]);
+  for (const s of steps) {
+    // LinkedIn cuts a connection note off at 200 characters on a free account.
+    assert.ok(s.message.replace("[name]", "Alexandra").length <= 200, s.message);
+    for (const { url } of s.searches) {
+      const u = new URL(url);
+      assert.equal(u.origin + u.pathname, "https://www.linkedin.com/search/results/people/");
+      assert.ok(u.searchParams.get("keywords")!.startsWith('"Wyzant"'));
+      assert.equal(u.searchParams.get("company"), "Wyzant");
+      // Spaces are %20: LinkedIn reads a "+" as a plus sign.
+      assert.ok(!url.includes("+"));
+    }
   }
-  assert.equal(new URL(searches[0].url).searchParams.get("network"), '["F"]');
+  assert.equal(new URL(steps[0].searches[0].url).searchParams.get("network"), '["F"]');
+  assert.equal(new URL(steps[1].searches[0].url).searchParams.get("keywords"), '"Wyzant" "Testwell University"');
+  // The employer itself is not somewhere they "also" worked.
+  assert.deepEqual(steps[2].searches.map((x) => x.label), ["Northwind Traders"]);
+  assert.match(peopleSteps({ ...role, applied: true }, { schools: [], employers: [] })[0].message, /I just applied/);
   // An internship also offers the campus recruiters.
-  assert.ok(peopleSearches({ company: "Acme", title: "Data Science Intern", department: "" }).some((s) => s.key === "campus"));
+  assert.ok(peopleSteps({ ...role, title: "Data Science Intern" }, { schools: [], employers: [] }).at(-1)!.searches.some((s) => /University/.test(s.label)));
+});
+
+test("a posting that names the boss or the team is believed, and nothing else is", () => {
+  assert.equal(statedManager("This role reports to the Senior Director, Safety. You will travel."), "Senior Director, Safety");
+  assert.equal(statedManager("Reporting directly to the Head of Data, you will build models."), "Head of Data");
+  assert.equal(statedManager("Reports to the Senior Finance Manager, and works with sales."), "Senior Finance Manager");
+  assert.equal(statedManager("Reports to Fort Huachuca on weekdays."), null);
+  assert.equal(statedManager("Report bugs to the team."), null);
+  assert.equal(statedTeam("Come join our Payments Platform team in Austin."), "Payments Platform");
+  assert.equal(statedTeam("Join our team."), null);
+});
+
+test("schools and employers are read from the usual resume layouts", () => {
+  const inline = `Jordan Testwell\nEXPERIENCE\nSoftware Engineer, Northwind Traders (Remote)\tJun 2024 to Present\nBuilt REST APIs with Globex data, and cut load time.\nHead Robotics Trainer, Brightside Foundation (Ghana)\tSep 2022 to Jul 2024\nEDUCATION\nMS Computer Science, Testwell University\tAug 2022 to May 2024\nBSc Information Technology, First Class Honours, Sample Technology University\tJan 2018 to Oct 2021`;
+  const bars = `PROFESSIONAL EXPERIENCE\nNorthwind Traders | Web Developer \tJun 2024 - Present\n• Did things at Example College\nEducation\nTestwell University, Los Angeles, CA \tAug 2022 to May 2024`;
+  const stacked = `EXPERIENCE\nSoftware Engineer Intern \tJun 2024 – Present\nNorthwind Traders, Inc. \tRemote\nBrightside Foundation\nLead Trainer (Part-time) Jun 2020 - Apr 2022\nSkills\nPython 2019 - 2021`;
+  assert.deepEqual(pastIn([inline]), { schools: ["Testwell University", "Sample Technology University"], employers: ["Northwind Traders", "Brightside Foundation"] });
+  assert.deepEqual(pastIn([bars]), { schools: ["Testwell University"], employers: ["Northwind Traders"] });
+  assert.deepEqual(pastIn([stacked]).employers, ["Northwind Traders", "Brightside Foundation"]);
+  assert.deepEqual(pastIn(["", "EXPERIENCE"]), { schools: [], employers: [] });
 });
 
 test("an alert says what it looks for", () => {

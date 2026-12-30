@@ -41,7 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 # local database
-/.data/
+.data/
 
 # desktop build
 /.cache/

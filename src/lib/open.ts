@@ -13,7 +13,11 @@ export function openUrl(url: string): Promise<boolean> {
 }
 
 export function revealFile(path: string): void {
-  if (process.platform === "win32") execFile("explorer.exe", [`/select,${path}`], () => undefined);
+  if (process.platform === "win32") {
+    // Explorer wants the quotes after the comma; Node's own quoting goes around the whole, and Explorer then opens
+    // Documents for any path with a space. A Windows path cannot hold a quote.
+    execFile("explorer.exe", [`/select,"${path}"`], { windowsVerbatimArguments: true }, () => undefined);
+  }
   else if (process.platform === "darwin") execFile("/usr/bin/open", ["-R", path], () => undefined);
   else execFile("xdg-open", [path.replace(/[\\/][^\\/]*$/, "")], () => undefined);
 }

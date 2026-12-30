@@ -1,6 +1,6 @@
 {
   "name": "jobhunt",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -34,6 +34,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "postject": "1.0.0-alpha.6",
+    "resedit": "3.1.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
