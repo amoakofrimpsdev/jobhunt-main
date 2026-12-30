@@ -118,6 +118,9 @@ function page(res: http.ServerResponse, status: number, title: string, text: str
 function computerOnly(method: string, path: string): boolean {
   if (/^\/(?:settings)(?:\/|$)/.test(path)) return true;
   if (/^\/api\/(?:answers|ext|mcp|phone|reed|claude)(?:\/|$|\?)/.test(path)) return true;
+  if (/^\/api\/backup(?:\/|$|\?)/.test(path)) return true;
+  // Which folder of this computer the resumes are read from is chosen on this computer.
+  if (/^\/api\/resumes(?:\/|$|\?)/.test(path) && method === "PUT") return true;
   if (/^\/api\/ai(?:\/|$|\?)/.test(path) && method === "PUT") return true;
   return false;
 }

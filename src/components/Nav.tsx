@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Briefcase, Database, KanbanSquare, RefreshCw, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Briefcase, Database, KanbanSquare, RefreshCw, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, REFRESHED_EVENT } from "@/lib/client";
 import type { RefreshStatus } from "@/lib/ingest";
 
 const LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/", label: "Jobs", icon: Briefcase },
+  { href: "/", label: "Today", icon: Sun },
+  { href: "/jobs", label: "Jobs", icon: Briefcase },
   { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/tracker", label: "Tracker", icon: KanbanSquare },
   { href: "/profile", label: "Profile", icon: UserRound },
@@ -96,7 +97,7 @@ export function Nav() {
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-3">
           {status && (
-            <span className="hidden text-[13px] text-muted lg:block" aria-live="polite">
+            <span className="hidden text-[13px] text-muted xl:block" aria-live="polite">
               {running
                 ? `Reading ${status.current ?? "boards"} · ${status.done} of ${status.total}`
                 : status.lastFullAt ?? status.finishedAt

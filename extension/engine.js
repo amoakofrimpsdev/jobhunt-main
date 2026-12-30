@@ -36,8 +36,6 @@
     ["linkedin", /\blinked ?in\b/],
     ["github", /\bgit ?hub\b/],
     ["website", /\bwebsite\b|\bportfolio\b|\bpersonal site\b|\bother (?:url|link)\b|^url$/],
-    ["needs_sponsorship", /sponsor/],
-    ["work_authorized", /authori[sz]ed to work|legally (?:authori[sz]ed|eligible|able|permitted)|eligible to work|right to work|work authori[sz]ation|permitted to work/],
     ["zip", /\bzip\b|\bpostal code\b|\bpostcode\b/],
     ["address", /\bstreet\b|\baddress(?: line)?(?: 1)?$|^address\b/],
     ["country", /^country\b|\bcountry of residence\b|(?:which|what) country/],
@@ -54,7 +52,30 @@
     ["how_heard", /how did you (?:hear|find|learn)|where did you (?:hear|find)|\bsource\b|\breferr?al source\b/],
   ];
 
-  const LONG_OK = new Set(["needs_sponsorship", "work_authorized", "how_heard", "linkedin", "github"]);
+  const LONG_OK = new Set(["how_heard", "linkedin", "github"]);
+
+  // Questions about immigration status. A wrong answer here can end an application or worse, so they are answered
+  // only from the same wording, or from the plain US question; anything else is left for the person.
+  const VISA = /sponsor|authori[sz]ed to work|work authori[sz]ation|(?:eligible|permitted|right) to work|work permit|legally (?:authori[sz]ed|eligible|able|permitted|work)|\bvisa\b|immigra|citizen|permanent resident|green card|\bu s person|\bus person|export control|\bitar\b|\bopt\b|\bcpt\b|\bh ?1 ?b\b|\bead\b/;
+  const ELSEWHERE = /canad|mexic|united kingdom|\buk\b|\bu k\b|brita|england|scotland|wales|ireland|europe|\beu\b|\beea\b|german|france|french|spain|portugal|ital(?:y|ian)|netherlands|dutch|belgi|switzerland|swiss|austria|poland|romania|czech|hungar|greece|sweden|norw|denmark|finland|ukrain|turk|israel|emirates|\buae\b|saudi|qatar|egypt|nigeria|kenya|ghana|south africa|india|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|thailand|vietnam|china|hong kong|taiwan|japan|korea|australia|zealand|brazil|argentin|colombia|chile|peru|costa rica|countr|region|jurisdiction|location/;
+  // "Without sponsorship", "if yes, which visa", "for any employer", two questions in one: the saved Yes or No does not answer these.
+  const TWISTED = /\bwithout\b|\bnot?\b|\b(?:dont|wont|cannot|cant|unless|except|besides|if|which|what|why|describe|explain|specify|list|type|status is|expir\w*|any employer|unrestricted|permanent\w*|indefinite\w*|restrict\w*|citizen\w*|opt|cpt|relocat\w*|clearance)\b/;
+
+  /** The saved detail a visa question plainly asks for, or null when its wording is anything but plain. */
+  function visaKey(text) {
+    if (TWISTED.test(text) || ELSEWHERE.test(text) || !/\b(?:are|do|will|would) you\b/.test(text)) return null;
+    const authorized = /authori[sz]ed|(?:eligible|permitted|right|able) to work|have work authori[sz]ation/.test(text);
+    if (/sponsor/.test(text)) {
+      // "Do you currently need it" and "will you need it" have different answers for someone on OPT.
+      const nowOnly = /\b(?:currently|now|at this time|today|presently)\b/.test(text) && !/\b(?:future|later|will you)\b/.test(text);
+      return !authorized && !nowOnly && /\b(?:require|need)\b/.test(text) ? "needs_sponsorship" : null;
+    }
+    return authorized && /\bwork\b/.test(text) && /\bu ?s ?a?\b|united states/.test(text) ? "work_authorized" : null;
+  }
+  const PLAIN = /^(?:yes|no)$/i;
+
+  /** Where an answer given to a question is kept: a visa answer in the form's own words belongs to that wording only. */
+  const recordKey = (key, label, value) => ((key === "needs_sponsorship" || key === "work_authorized") && !PLAIN.test(clean(value)) ? `q:${norm(label)}` : key);
 
   /** The standard detail a question asks for, or a key made from its wording. */
   function keyFor(label, el) {
@@ -64,6 +85,7 @@
     if (byAuto) return byAuto;
     if (el && el.type === "email") return "email";
     if (el && el.type === "tel") return "phone";
+    if (VISA.test(text)) return visaKey(text) || `q:${text}`;
     // A long question that happens to contain "degree" or "location" is its own question, not the standard detail.
     // Only the details that are always asked as a full sentence are looked for in long questions.
     const brief = text.split(" ").length <= 6;
@@ -130,6 +152,7 @@
       if (!f.label || FORBIDDEN.test(f.label)) return;
       f.key = keyFor(f.label, f.el);
       f.demographic = DEMOGRAPHIC.test(f.label);
+      f.visa = VISA.test(norm(f.label));
       out.push(f);
     };
 
@@ -264,6 +287,9 @@
     return score >= 0.6 ? best : -1;
   }
 
+  /** The option to choose for a field. A visa question takes the very words that were saved, or nothing. */
+  const choose = (f, options, want) => (f.visa ? options.map(norm).indexOf(norm(want)) : pick(options, want));
+
   const openOptions = () => [...document.querySelectorAll("[role=option], [role=listbox] li, [class*='select__option' i], [data-automation-id=promptOption]")].filter(visible);
 
   async function fillCombobox(f, want) {
@@ -282,8 +308,8 @@
       opts = openOptions();
       if (opts.length && (el.tagName !== "INPUT" || i >= 2)) break;
     }
-    let idx = pick(opts.map((o) => o.textContent), want);
-    if (idx < 0 && el.tagName === "INPUT" && opts.length && norm(want).length > 3) {
+    let idx = choose(f, opts.map((o) => o.textContent), want);
+    if (idx < 0 && !f.visa && el.tagName === "INPUT" && opts.length && norm(want).length > 3) {
       // A search box that already narrowed to the typed text: its first hit is the answer ("Seattle" -> "Seattle, WA, USA").
       const first = norm(opts[0].textContent);
       if (first.includes(norm(want).split(" ")[0])) idx = 0;
@@ -315,14 +341,14 @@
     switch (f.kind) {
       case "text": case "textarea": setText(f.el, value); return true;
       case "select": {
-        const i = pick(f.options, value);
+        const i = choose(f, f.options, value);
         if (i < 0) return false;
         f.el.selectedIndex = i;
         fire(f.el, "input"); fire(f.el, "change");
         return true;
       }
       case "radio": case "buttons": {
-        const i = pick(f.options, value);
+        const i = choose(f, f.options, value);
         if (i < 0) return false;
         const target = f.els[i];
         click(f.kind === "radio" && !visible(target) ? target.closest("label") || target : target);
@@ -330,10 +356,11 @@
         return true;
       }
       case "checkbox": {
-        if (f.consent) return false;
+        // A lone visa checkbox is a statement being signed, not a question.
+        if (f.consent || (f.visa && f.els.length === 1)) return false;
         let done = false;
         for (const part of value.split(/;\s*/)) {
-          const i = f.els.length === 1 ? (/^(?:yes|true|on)$/i.test(part) ? 0 : -1) : pick(f.options, part);
+          const i = f.els.length === 1 ? (/^(?:yes|true|on)$/i.test(part) ? 0 : -1) : choose(f, f.options, part);
           if (i >= 0 && !f.els[i].checked) { f.els[i].click(); done = true; } else if (i >= 0) done = true;
         }
         return done;
@@ -359,6 +386,10 @@
         if (f.key === "full_name") return full ? { value: full, key: "first_name" } : null;
         if (f.key === "city" && f.kind !== "text" && f.kind !== "combobox" && get("country")) return byKey.has("city") ? { value: get("city"), key: "city" } : null;
         const direct = byKey.get(f.key);
+        if (f.visa) {
+          const plain = f.key.startsWith("q:") || PLAIN.test(clean(direct?.value));
+          return direct?.value && plain ? { value: direct.value, key: direct.key } : null;
+        }
         if (direct && direct.value) {
           // A long written answer was for one employer: offered, not filled in by itself.
           return { value: direct.value, key: direct.key, suggest: f.key.startsWith("q:") && direct.value.length > 160 };
@@ -392,7 +423,7 @@
     const named = fields.find((x) => isResumeField(x) && /resume|\bcv\b|curriculum/i.test(x.label));
     const resumeField = named || fields.find(isResumeField) || null;
     for (const f of fields) {
-      const line = { label: f.label, key: f.key, kind: f.kind, status: "needs", value: "", field: f };
+      const line = { label: f.label, key: f.key, kind: f.kind, status: "needs", value: "", check: f.visa || f.key === "salary" || /salary|compensation|desired pay/i.test(f.label), field: f };
       results.push(line);
       try {
         const current = valueOf(f);
@@ -429,7 +460,7 @@
     const report = (f) => {
       if (!f || !f.key || f.kind === "file" || f.consent) return;
       const value = valueOf(f);
-      if (value && value.length <= 6000) onAnswer({ key: f.key, label: f.label, value, kind: f.kind, demographic: !!f.demographic });
+      if (value && value.length <= 6000) onAnswer({ key: recordKey(f.key, f.label, value), label: f.label, value, kind: f.kind, demographic: !!f.demographic });
     };
     const fieldFor = (target) => {
       const box = containerOf(target) || root;
@@ -453,7 +484,7 @@
       if (option && lastCombobox) {
         const label = labelOf(lastCombobox);
         const value = clean(option.textContent);
-        if (label && value && !FORBIDDEN.test(label)) onAnswer({ key: keyFor(label, lastCombobox), label, value, kind: "combobox", demographic: DEMOGRAPHIC.test(label) });
+        if (label && value && !FORBIDDEN.test(label)) onAnswer({ key: recordKey(keyFor(label, lastCombobox), label, value), label, value, kind: "combobox", demographic: DEMOGRAPHIC.test(label) });
         return;
       }
       const button = t.closest("button");
@@ -499,5 +530,8 @@
     return fields.length >= 3 && fields.some((f) => ["email", "first_name", "last_name", "full_name", "phone"].includes(f.key) || (f.kind === "file" && /resume|\bcv\b/i.test(f.label)));
   }
 
-  globalThis.JobhuntEngine = { scan, fill, record, valueOf, keyFor, labelOf, pick, pageJob, looksLikeApplication, DEMOGRAPHIC, FORBIDDEN };
+  /** Whether a page's words say an application was received. */
+  const saysSubmitted = (text) => /thank(?:s| you) for (?:applying|your (?:application|interest in (?:joining|working))|submitting)|application (?:has been |was |is )?(?:successfully )?(?:submitted|received|sent)|(?:we(?:['’]ve| have)|successfully) (?:received|submitted) your application/i.test(text || "");
+
+  globalThis.JobhuntEngine = { scan, fill, record, valueOf, keyFor, recordKey, choose, answerBook, saysSubmitted, labelOf, pick, pageJob, looksLikeApplication, DEMOGRAPHIC, FORBIDDEN };
 })();

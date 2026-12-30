@@ -189,6 +189,7 @@ export default function SettingsPage() {
       </section>
       <Phone />
       <ReedKey />
+      <Backups />
       <Details />
     </main>
   );
@@ -266,6 +267,54 @@ function Phone() {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+type BackupList = { backups: Array<{ name: string; bytes: number }> };
+
+/** The daily copies of the person's own things (src/lib/backup.ts), and putting one back. */
+function Backups() {
+  const [list, setList] = useState<BackupList["backups"] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => void api<BackupList>("/api/backup").then((r) => setList(r.backups)).catch(() => setList([])), 0);
+    return () => clearTimeout(t);
+  }, []);
+  async function post(body: { restore?: string }, done: string) {
+    setBusy(true);
+    setMessage(null);
+    try { setList((await api<BackupList>("/api/backup", { method: "POST", body: JSON.stringify(body) })).backups); setMessage(done); setChosen(null); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  }
+  const label = (name: string) => (name === "before-restore" ? "Just before the last restore" : new Date(`${name}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }));
+  if (!list) return null;
+  return (
+    <section className="mt-12 max-w-3xl">
+      <h2 className="display text-[28px]">Backups</h2>
+      <p className="mt-2 text-[14px] text-body">
+        Once a day Jobhunt copies your profile, tracker, notes, writing, saved answers, alerts and uploaded resumes, and keeps the last seven days.
+        The copies are on this computer, in the app&apos;s data folder: they undo a mistake or a damaged database, not a lost computer.
+      </p>
+      <button className="btn btn-secondary mt-4" disabled={busy} onClick={() => void post({}, "Backed up.")}>Back up now</button>
+      {list.length > 0 && (
+        <ul className="mt-4 divide-y divide-hairline rounded-lg border border-hairline">
+          {list.map((b) => (
+            <li key={b.name} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[14px]">
+              <span className="font-semibold text-ink">{label(b.name)}</span>
+              {chosen === b.name ? (
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  <span className="text-[13px]">What it holds replaces what you have now. Anything newer stays.</span>
+                  <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void post({ restore: b.name }, `Restored ${label(b.name)}.`)}>{busy ? "Restoring…" : "Restore"}</button>
+                  <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setChosen(null)}>Cancel</button>
+                </span>
+              ) : <button className="btn btn-quiet btn-sm ml-auto" disabled={busy} onClick={() => setChosen(b.name)}>Restore…</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {message && <p className="mt-2 text-[13px] text-ink" role="status">{message}</p>}
     </section>
   );
 }

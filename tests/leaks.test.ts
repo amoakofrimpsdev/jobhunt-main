@@ -196,9 +196,10 @@ test("the phone door lets in paired phones only, and passes nothing private thro
     const h = { ...ua, cookie, referer: `${base}/secret-page` };
     seen.length = 0;
     assert.equal((await fetch(`${base}/api/jobs`, { headers: h })).status, 200);
-    for (const path of ["/settings", "/api/answers", "/api/ext/context", "/api/phone", "/api/reed", "/api/claude"]) {
+    for (const path of ["/settings", "/api/answers", "/api/ext/context", "/api/phone", "/api/reed", "/api/claude", "/api/backup"]) {
       assert.equal((await fetch(`${base}${path}`, { headers: h })).status, 403, path);
     }
+    assert.equal((await fetch(`${base}/api/resumes`, { method: "PUT", headers: { ...h, origin: base }, body: "{}" })).status, 403, "choosing a folder of this computer");
     assert.equal((await fetch(`${base}/api/ai`, { method: "PUT", headers: { ...h, origin: base }, body: "{}" })).status, 403);
     assert.equal((await fetch(`${base}/api/track`, { method: "POST", headers: { ...h, origin: "https://evil.example" }, body: "{}" })).status, 403, "another website");
     assert.deepEqual(seen.map((s) => s.url), ["/api/jobs"], "only the allowed request reached the app");

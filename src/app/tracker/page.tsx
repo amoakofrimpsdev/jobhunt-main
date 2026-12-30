@@ -50,7 +50,7 @@ export default function TrackerPage() {
         <div className="mt-10 rounded-xl bg-surface-card px-8 py-16 text-center">
           <h2 className="display text-[28px]">Nothing tracked yet</h2>
           <p className="mx-auto mt-2 max-w-md text-[14px] text-muted">Bookmark a job in the feed, or press “I applied” after you open its application.</p>
-          <Link href="/" className="btn btn-primary mt-6">Go to the feed <ArrowRight size={15} /></Link>
+          <Link href="/jobs" className="btn btn-primary mt-6">Go to the feed <ArrowRight size={15} /></Link>
         </div>
       )}
 

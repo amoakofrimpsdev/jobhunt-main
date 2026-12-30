@@ -32,6 +32,7 @@
     .sum { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #a4d4c5; color: #0a0a0a; font-weight: 600; }
     ul { list-style: none; margin: 8px 0 0; padding: 0; }
     li { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e7e1d0; margin-top: 6px; cursor: pointer; }
+    li.look { background: #f6e3ad; }
     li:hover { border-color: #0a0a0a; }
     li .l { color: #0a0a0a; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     li .v { color: #6a6a6a; font-size: 12px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -42,7 +43,7 @@
     .err { margin-top: 10px; color: #8a1f14; font-weight: 500; }
     svg { flex: none; }`;
 
-  const BLOCKER = { no_sponsorship: "This posting says it does not sponsor visas.", citizenship: "This posting asks for US citizenship.", clearance: "This posting asks for a security clearance." };
+  const BLOCKER = { no_sponsorship: "This posting says it does not sponsor visas.", citizenship: "This posting asks for US citizenship.", clearance: "This posting asks for a security clearance.", restricted: "This posting is closed to people on a visa: US persons only, or no OPT/CPT." };
 
   function ready(s) {
     const c = s.ctx;
@@ -69,7 +70,7 @@
       h += `<div class="tip" style="margin-top:12px">No application form on this page yet. Open the application and the Fill button appears.</div>`;
     }
 
-    if (s.results) {
+    if (s.results && !s.applied) {
       const done = s.results.filter((r) => r.status === "filled").length;
       const kept = s.results.filter((r) => r.status === "kept").length;
       const todo = s.results.map((r, i) => ({ ...r, i })).filter((r) => r.status === "needs" || r.status === "suggest");
@@ -78,10 +79,12 @@
         h += `<ul>${todo.map((r) => `<li data-i="${r.i}"><div class="l">${esc(r.label)}</div>${r.status === "suggest" ? `<div class="v">You answered before: ${esc(r.value)} — click to use it</div>` : r.kind === "file" ? `<div class="v">Choose a file</div>` : ""}</li>`).join("")}</ul>`;
         h += `<div class="tip">Click one to jump to it on the page. Jobhunt remembers what you type, so next time it is filled too.</div>`;
       }
-      h += `<div class="tip">Check everything, then submit yourself. Jobhunt never presses Submit.</div>`;
-      if (j && !s.applied && j.status !== "applied") h += `<div class="row"><button class="q" data-a="applied">I submitted it · mark applied</button></div>`;
-      if (s.applied) h += `<div class="tip"><span class="strong">Marked as applied in Jobhunt.</span></div>`;
+      const check = s.results.map((r, i) => ({ ...r, i })).filter((r) => r.check && (r.status === "filled" || r.status === "kept"));
+      if (check.length) h += `<label>Check before you submit</label><ul>${check.map((r) => `<li class="look" data-i="${r.i}"><div class="l">${esc(r.label)}</div><div class="v"><span class="strong">${esc(r.value)}</span></div></li>`).join("")}</ul>`;
+      h += `<div class="tip">Read the visa and pay answers above all, then submit yourself. Jobhunt never presses Submit, and marks the job applied when the site confirms it.</div>`;
+      if (j && j.status !== "applied") h += `<div class="row"><button class="q" data-a="applied">I submitted it · mark applied</button></div>`;
     }
+    if (s.applied) h += `<div class="sum">Marked as applied in Jobhunt.${s.undo ? ` <button class="q" data-a="undo">Undo</button>` : ""}</div>`;
 
     h += `<div class="rec"><span class="dot"></span><b>Recording your answers</b>${s.recorded ? ` · ${s.recorded} saved` : ""}<br>What you type on this page is saved in the Jobhunt app on this computer, never passwords or ID numbers.
       <label class="chk"><input type="checkbox" id="demo" ${s.demographics ? "checked" : ""}> Also remember and fill voluntary demographic answers</label></div>`;

@@ -52,7 +52,7 @@ export default function AlertsPage() {
           <BellRing size={28} />
           <h2 className="display mt-4 text-[28px]">No alerts yet</h2>
           <p className="mt-2 max-w-lg text-[14px]">On the Jobs page, set the filters you care about (a search, Remote, H-1B filer, Strong matches) and press <span className="font-semibold">Save as alert</span>.</p>
-          <Link href="/" className="btn btn-primary mt-6">Go to the feed <ArrowRight size={15} /></Link>
+          <Link href="/jobs" className="btn btn-primary mt-6">Go to the feed <ArrowRight size={15} /></Link>
         </div>
       )}
 
@@ -68,7 +68,7 @@ export default function AlertsPage() {
               <p className="mt-2 text-[12px] text-muted">{a.enabled ? `Last run ${ago(a.lastRunAt)} · ${a.hits} ${a.hits === 1 ? "match" : "matches"} kept` : "Switched off"}</p>
               <div className="mt-auto flex gap-2 pt-4">
                 <button className="btn btn-secondary btn-sm" onClick={() => post({ id: a.id, enabled: !a.enabled })}>{a.enabled ? "Switch off" : "Switch on"}</button>
-                <Link className="btn btn-quiet btn-sm" href={`/?${a.params}`}>Open in feed</Link>
+                <Link className="btn btn-quiet btn-sm" href={`/jobs?${a.params}`}>Open in feed</Link>
                 <button className="btn btn-quiet btn-sm ml-auto" onClick={() => remove(a)} aria-label={`Delete ${a.name}`} title="Delete"><Trash2 size={15} /></button>
               </div>
             </article>

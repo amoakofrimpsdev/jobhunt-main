@@ -5,12 +5,15 @@ export async function register() {
   const { writeRunFile } = await import("./lib/runfile");
   writeRunFile();
   try {
-    // Scores dropped by an upgrade are made again in the background; the feed fills in its order as they arrive.
-    const { needsScoring } = await import("./lib/store");
-    if (needsScoring()) void import("./lib/ingest").then((m) => m.rescore()).catch(() => undefined);
+    // First, before anything rewrites the database: today's copy of what the person made themselves.
+    const { backupIfDue } = await import("./lib/backup");
+    backupIfDue();
+    setInterval(backupIfDue, 6 * 3_600_000).unref();
   } catch (e) {
-    console.error("Scoring at start failed:", e instanceof Error ? e.message : e);
+    console.error("The daily backup failed:", e instanceof Error ? e.message : e);
   }
+  // Scores and facts made by older rules are made again in the background; the feed fills in its order as they arrive.
+  void import("./lib/ingest").then((m) => m.upgradeJobs()).catch((e) => console.error("Updating saved jobs failed:", e instanceof Error ? e.message : e));
   try {
     const { restorePhone } = await import("./lib/phone");
     await restorePhone();

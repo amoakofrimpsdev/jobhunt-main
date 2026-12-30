@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
+import { companyKey } from "./company";
 import { scoreJob, scorerFor, type ScoredJob } from "./match";
 import { proposeProfile, RESUME_FILE, resumeText } from "./resume";
 import { dataDir, db, getMeta, getProfile, setMeta } from "./store";
@@ -122,7 +123,7 @@ function profileOf(resume: Resume, main: Profile): Profile {
  * How every resume in the library scores on one job, best first. `mainScore` is the main profile's score: a resume
  * is marked better only when it beats that.
  */
-export function resumeFits(job: ScoredJob, mainScore: number | null): ResumeFit[] {
+export function resumeFits(job: ScoredJob & { company: string }, mainScore: number | null): ResumeFit[] {
   const resumes = listResumes();
   if (!resumes.length) return [];
   const main = getProfile();
@@ -130,6 +131,9 @@ export function resumeFits(job: ScoredJob, mainScore: number | null): ResumeFit[
   const asked = new Set(job.skills.slice(0, 12));
   const fits: ResumeFit[] = [];
   for (const r of resumes) {
+    // One Jobhunt tailored for another employer ("… - Tailored resume - Acme.docx") carries that name to this one.
+    const madeFor = / - Tailored resume - (.+)\.\w+$/.exec(r.name)?.[1];
+    if (madeFor && companyKey(madeFor) !== companyKey(job.company)) continue;
     const match = scoreJob(scorerFor(profileOf(r, main)), job);
     if (!match) continue;
     const matched = r.skills.filter((s) => asked.has(s));

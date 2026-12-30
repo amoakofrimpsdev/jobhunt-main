@@ -232,7 +232,7 @@ export default function ProfilePage() {
             {note && (
               <p className={`text-[14px] ${note.ok ? "text-ink" : "text-[#8a1f14]"}`} role="status">
                 {note.text}{" "}
-                {note.scored !== undefined && <Link href="/" className="inline-flex items-center gap-1 font-semibold underline">See your feed <ArrowRight size={13} /></Link>}
+                {note.scored !== undefined && <Link href="/jobs" className="inline-flex items-center gap-1 font-semibold underline">See your feed <ArrowRight size={13} /></Link>}
               </p>
             )}
           </div>

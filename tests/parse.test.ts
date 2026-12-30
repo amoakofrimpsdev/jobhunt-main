@@ -10,6 +10,7 @@ const blocker = (title: string, text: string) => visaBlocker(title, text, parseS
 
 test("a posting that will not sponsor is a blocker", () => {
   assert.equal(parseStatements("We are unable to sponsor visas for this role.").sponsorship, "no");
+  assert.equal(blocker("Data Analyst", "We are not considering applicants for this position that require any type of immigration sponsorship."), "no_sponsorship");
   assert.equal(blocker("Data Analyst", "Applicants must be authorized to work without the need for sponsorship now or in the future."), "no_sponsorship");
 });
 
@@ -29,7 +30,39 @@ test("citizenship and clearance requirements are blockers, preferences are not",
   assert.equal(blocker("Engineer", "U.S. citizenship is required for this position."), "citizenship");
   assert.equal(blocker("Engineer", "Must have an active Top Secret clearance."), "clearance");
   assert.equal(blocker("Engineer", "An active security clearance is preferred but not required."), null);
-  assert.equal(blocker("Engineer", "Open to US citizens or permanent residents."), null);
+  // Nobody on F-1 or OPT is a citizen or a permanent resident.
+  assert.equal(blocker("Engineer", "Open to US citizens or permanent residents."), "restricted");
+});
+
+test("US-person and no-OPT wording is a blocker, export control alone is a warning", () => {
+  for (const text of [
+    "Due to ITAR regulations, you must be a U.S. person to be considered for this role.",
+    "Must be a U.S. citizen, lawful permanent resident, refugee or asylee.",
+    "Applicant must be a (i) U.S. citizen or national, (ii) U.S. lawful, permanent resident (aka green card holder), (iii) Refugee under 8 U.S.C. § 1157, or be eligible to obtain the required authorizations.",
+    "This role is limited to U.S. Persons.",
+    "We are not accepting OPT or CPT candidates at this time.",
+    "Candidates on OPT are not eligible.",
+  ]) assert.equal(blocker("Engineer", text), "restricted", text);
+  assert.equal(blocker("Engineer", "All candidates must be U.S. citizens."), "citizenship");
+  for (const text of [
+    "Must be a U.S. citizen, permanent resident, or otherwise authorized to work in the United States.",
+    "U.S. citizens and permanent residents are encouraged to apply.",
+    "We do not discriminate against any U.S. person on the basis of citizenship.",
+    "You must not opt out of the program. F-1 and OPT candidates welcome.",
+    "Relocation is not offered but OPT is fine.",
+  ]) assert.equal(blocker("Engineer", text), null, text);
+  assert.equal(blocker("Engineer", "Must be a U.S. Citizen and successfully complete a background investigation."), "citizenship");
+  assert.equal(blocker("Engineer", "Security Clearance Type:\n\nNone/Not Required"), null);
+  const itar = parseStatements("This position works with ITAR controlled technology.");
+  assert.ok(itar.exportControl && !itar.restricted);
+});
+
+test("a preference in one clause does not excuse a requirement in the next", () => {
+  assert.equal(blocker("Engineer", "Ability to obtain and maintain an active Department of War (DoW) security clearance; an existing SECRET or higher clearance is preferred."), "clearance");
+  assert.equal(blocker("Engineer", "Must hold a Secret clearance. Python experience preferred."), "clearance");
+  assert.equal(blocker("Engineer", "Preferred qualifications\n• Python\n• Active security clearance\n• AWS"), null);
+  assert.equal(blocker("Engineer", "Preferred\n• Python\n\nApplicants will be required to obtain and maintain a government security clearance."), "clearance");
+  assert.equal(blocker("Engineer", "Requirements\n• Python\n• Active security clearance\n\nNice to have\n• AWS"), "clearance");
 });
 
 test("E-Verify participation is read both ways", () => {
@@ -53,6 +86,8 @@ test("years of experience asked for", () => {
   assert.equal(yearsRequired("5+ years of experience with SQL")?.min, 5);
   assert.equal(yearsRequired("Three years of professional experience in analytics")?.min, 3);
   assert.equal(yearsRequired("You must be at least 18 years old.")?.min ?? null, null);
+  assert.equal(yearsRequired("With over 20 years of experience in logistics, Acme leads the field. You bring 3+ years of experience with SQL.")?.min, 3);
+  assert.equal(yearsRequired("Our ideal candidate has 10+ years of experience in sales.")?.min, 10);
   assert.equal(yearsRequired("We have served customers for over 50 years.")?.min ?? null, null);
 });
 

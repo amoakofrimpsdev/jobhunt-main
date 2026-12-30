@@ -8,10 +8,11 @@ No account, no database server, no AI key. Your profile, resumes, answers and tr
 
 ## What it does
 
+- **Ten jobs a day.** Today, the first screen, lists ten open, recent jobs that fit you, one per employer, each with the resume to send. If you need a visa, only employers with a record of sponsoring, and nothing whose posting rules you out. The list stays put until tomorrow. Everything else is under Jobs.
 - **Reads jobs from the source.** About 2,500 employer boards on Greenhouse, Lever, Ashby, Workday, Workable, iCIMS, Oracle, JazzHR, BambooHR, SmartRecruiters, Personio and Teamtailor, plus the careers sites Amazon, Microsoft, Apple and Meta run themselves, NHS Jobs, and employers' own careers sites on hiring systems with no feed (Kaiser Permanente, Duke, Johns Hopkins Medicine, MD Anderson and others). Every job links to the employer's own posting. No aggregators, and a posting that closes drops out on the next read.
 - **United States, United Kingdom, or both.** One switch picks the countries the feed shows.
 - **Ranks them for you.** A match percent built from role, skills and level, with the reason for every number. No model involved: the same profile and posting always give the same score.
-- **Knows about work authorization.** Marks employers with recent H-1B filings, employers licensed to sponsor UK Skilled Worker visas, likely cap-exempt employers and E-Verify employers, and catches postings that ask for citizenship or a clearance or say they will not sponsor, quoting the posting's own words.
+- **Knows about work authorization.** Marks employers with recent H-1B filings, employers licensed to sponsor UK Skilled Worker visas, likely cap-exempt employers and E-Verify employers, and catches postings that ask for citizenship, US-person status or a clearance, refuse OPT or CPT, or say they will not sponsor, quoting the posting's own words.
 - **Picks the resume.** Keep several resumes (or point it at a folder). Each job shows which one fits best and why.
 - **Finds the people.** One click opens a LinkedIn search for your connections at the company, friends of friends, recruiters, or the likely hiring manager.
 - **Fills applications.** A Chrome extension fills the form, attaches the right resume, and remembers what you type so the next form needs less of you. It never presses Submit.
@@ -78,8 +79,11 @@ On an application page a small pill appears ("Fill with Jobhunt · 71%"). Click 
 | Resume to attach | The best-fitting resume is preselected. Pick another and it tells you which one fits better. |
 | Fill application | Fills every field it has an answer for, including custom dropdowns and the resume upload. Fields that already have a value are left alone. |
 | Left for you | The questions it could not answer. Click one to jump to it on the page. |
+| Check before you submit | The visa and pay answers on the form, to read once more. |
 | Recording | What you type by hand is saved and filled in the next time a form asks the same question. Long written answers are offered, not filled in by themselves, because they were written for one employer. |
-| Mark applied | Moves the job to Applied in the tracker once you have submitted. |
+| Applied | When you submit and the site confirms it, the job moves to Applied in the tracker by itself, with Undo. Where no confirmation is recognised there is a button. |
+
+Visa questions are answered only when they are the plain US ones ("Are you legally authorized to work in the United States?", "Will you now or in the future require sponsorship?") with plain Yes and No to choose from. "Without sponsorship", another country, or a Yes with a condition attached is left for you.
 
 What it will not do: press Submit, Next or Apply; tick a consent box; read or record passwords, ID numbers or card details. Voluntary demographic answers are remembered only if you tick the box.
 
@@ -104,6 +108,7 @@ Every piece of writing starts from the resume in your library that fits the job 
 ## Your data
 
 - **Everything is local.** One SQLite file holds the jobs, your profile, resumes, recorded answers and tracker. Set `JOBHUNT_DATA_DIR` to move it.
+- **Backed up daily.** Your profile, tracker, notes, writing, answers, alerts and uploaded resumes are copied to `backups/` in the data folder once a day, the last seven days are kept, and Settings puts one back. The copies are on the same computer, so they do not replace a backup of the computer.
 - **The repository holds no personal data.** `.data/` is ignored by git. Anyone who installs Jobhunt starts with an empty database.
 - **Web pages cannot reach the app.** The local server answers only requests addressed to this computer and refuses changes that come from another site.
 - **The extension needs a pairing code.** Without it the app gives the extension nothing. The extension stores only that code, and talks to one address: the app on `127.0.0.1`. **Make a new code** in Settings cuts off every extension holding the old one.
@@ -136,7 +141,7 @@ Civil Service Jobs, Totaljobs and CV-Library forbid automated reading in their `
 
 **Job boards.** Every card carries the board you would apply through (Greenhouse, Workday, …), and the feed can be limited to chosen boards. "Quick apply" keeps Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Personio and Teamtailor, where applying is one page with no account to create.
 
-**Facts.** Each posting is read once, when it arrives, by plain text rules (`src/lib/parse`): level, years of experience, work model, pay, country, and what it says about sponsorship, citizenship, clearance and E-Verify, each kept with the sentence it came from. A field the posting does not state is left empty, never guessed.
+**Facts.** Each posting is read once, when it arrives, and again when these rules change (`recheckJobs` in `src/lib/ingest.ts`, in the background after an update), by plain text rules (`src/lib/parse`): level, years of experience, work model, pay, country, and what it says about sponsorship, citizenship, clearance and E-Verify, each kept with the sentence it came from. A field the posting does not state is left empty, never guessed.
 
 **Work authorization.** Signals for people on F-1 OPT, who need H-1B, or who need a UK Skilled Worker visa:
 
@@ -147,9 +152,11 @@ Civil Service Jobs, Totaljobs and CV-Library forbid automated reading in their `
 
 UK postings are read for their own wording too: "you must already have the right to work in the UK" and "not eligible for Skilled Worker sponsorship" rule sponsorship out, "Skilled Worker sponsorship is available" and the NHS's "applicants who require Skilled Worker sponsorship are welcome" offer it, "must be a British citizen" asks for citizenship, and SC or DV security clearance counts as a clearance. A plain "you must have the right to work in the UK" is not read as a refusal, just as "authorized to work in the US" is not.
 
+A posting for US persons only (citizens, green card holders, refugees and asylees) or one that refuses OPT or CPT is a limit too, "Closed to visa holders", including those that add "or able to obtain authorization from the Department of State". One that names ITAR or EAR without saying who may apply gets a warning instead. Notices published for someone else's green card filing (PERM) are marked and kept off Today.
+
 With "I need visa sponsorship" on in your profile, postings that rule sponsorship out are held at 20% and hidden from the feed by default.
 
-**Match.** `src/lib/match.ts` scores role (45%), skills (35%) and level (20%). A part the posting gives nothing to judge by counts as a middling 60, so a job known only by its title cannot reach the top. Recommended order adds points for a fresh posting (8 for today, 6 within three days, 4 within a week, 2 within two weeks) and takes them off one that has been up a while (6 after a month, 12 after two), so among equally good matches the newest come first and a two-month-old posting does not outrank this week's; it also spreads employers out, so one company with twenty openings does not fill the first page.
+**Match.** `src/lib/match.ts` scores role (45%), skills (35%) and level (20%). A part the posting gives nothing to judge by counts as a middling 60, so a job known only by its title cannot reach the top. Skills are pulled toward 45 the fewer the posting names, so three out of three is not a perfect match, a speciality in the title costs a few points, and an internship scores low for anyone past that level. Above 90 is meant to be rare: about 1 job in 25,000 on the database it was tuned on. Recommended order adds points for a fresh posting (8 for today, 6 within three days, 4 within a week, 2 within two weeks) and takes them off one that has been up a while (6 after a month, 12 after two), so among equally good matches the newest come first and a two-month-old posting does not outrank this week's; it also spreads employers out, so one company with twenty openings does not fill the first page.
 
 **Resumes.** The feed is ranked by your main profile. Opening a job scores it against each resume in the library with the same rules, and the panel says which to send and whether it beats the main profile. Two resumes for the same role that differ only in wording score the same; telling those apart needs a language model.
 
@@ -186,7 +193,7 @@ Built with Next.js 16, React 19, Tailwind CSS 4, Node's built-in SQLite and Taur
 ## Tests
 
 ```bash
-npm test            # 67 tests, about two seconds
+npm test            # 84 tests, about five seconds
 npm run test:perf   # the bottleneck report, about a minute
 ```
 
@@ -200,6 +207,7 @@ The tests use Node's own test runner. They need no network (a fake one answers e
 | `store.test.ts` | The database: reading a board in, closing what disappears, posting dates, scoring, country and other filters, tracker, alerts, the extension's pairing code |
 | `extension.test.ts` | The extension's form engine: what a question asks and which option answers it |
 | `upgrade.test.ts` | The one-time database upgrade run before the app starts: the same statements as the app's, and an interrupted database brought up to date |
+| `today.test.ts` | The Today list, applied and Undo, saved jobs read again under new rules, backup and restore, resumes tailored for another employer, claims a resume does not back up |
 | `system.test.ts` | The system end to end without the internet: each provider's reader (Greenhouse, Lever, Ashby, Workable, Workday, Personio, Teamtailor, SmartRecruiters), a whole refresh (read, save, score, close), a failing board, a provider down for maintenance, a posting read when it is opened, the CampusMesh check, the Claude Desktop connector |
 | `leaks.test.ts` | Data leaks. Your name, saved answers and API keys are filled with marker strings, every network path is run, and no marker may leave the computer: only Reed gets the job titles searched for, and its own key. Also: no API answer carries a saved key; the local API answers only this computer's pages (other hosts, other websites, DNS rebinding); the extension and the connector need their codes; the phone door lets in paired phones only and passes no cookie or referrer on; files holding secrets are private to you; a saved file is only ever shown from Downloads; posting HTML cannot run code |
 | `plans.test.ts` | Bottlenecks visible without timing: every statement the feed, its counts, scoring and Sources run is checked with SQLite's query plan, and none may read job rows (which hold whole postings) except single jobs by id |
@@ -222,6 +230,7 @@ This is a personal project, built quickly. What has and has not been exercised b
 | AI with a local model | Tested against a stand-in server, not a real model |
 | AI with an Anthropic or OpenAI key | Key storage and error handling tested; no real request made |
 | Claude Desktop connector | Tested over its protocol end to end; opening Claude Desktop with the request filled in is untested |
+| Marking applied by itself | Tested on a made-up form, not on a real submission |
 | Mac app | Built and run on Apple silicon only |
 
 Not built yet:
