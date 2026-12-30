@@ -1,4 +1,5 @@
 // Helpers for the screens. Nothing here may import a Node module: this file runs in the browser.
+import type { RefreshStatus } from "./ingest";
 import type { Band, JobCard, TrackStatus, WorkModel } from "./types";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -9,6 +10,17 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const REFRESHED_EVENT = "jobhunt:refreshed";
+
+let asked = false;
+
+/** Reads the boards without being asked on the first run, and again when the last full read is six hours old. */
+export async function refreshIfStale(refresh: RefreshStatus, openJobs: number): Promise<void> {
+  const stale = refresh.lastFullAt === null ? openJobs === 0 || refresh.finishedAt === null : Date.now() - Date.parse(refresh.lastFullAt) > 6 * 3_600_000;
+  if (!stale || refresh.running || asked) return;
+  asked = true;
+  await api("/api/refresh", { method: "POST", body: "{}" });
+  window.dispatchEvent(new Event("jobhunt:refresh-started"));
+}
 
 export function ago(iso: string | null): string {
   if (!iso) return "";
@@ -52,4 +64,4 @@ export const STATUS_LABEL: Record<TrackStatus, string> = {
   saved: "Saved", applied: "Applied", interviewing: "Interviewing", offer: "Offer", rejected: "Rejected", archived: "Archived",
 };
 
-export const BLOCKER_LABEL = { no_sponsorship: "No sponsorship", citizenship: "US citizens only", clearance: "Clearance required" } as const;
+export const BLOCKER_LABEL = { no_sponsorship: "No sponsorship", citizenship: "US citizens only", clearance: "Clearance required", restricted: "Closed to visa holders" } as const;

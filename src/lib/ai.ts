@@ -165,12 +165,21 @@ export function promptFor(kind: DocumentKind, b: JobBrief): { system: string; us
  */
 export function unsupportedClaims(kind: DocumentKind, text: string, b: JobBrief): string[] {
   if (kind === "fit") return [];
-  const known = new Set([...scanSkills(b.resume), ...getProfile().skills]);
+  // "Dear Hiring Manager" claims nothing.
+  text = text.replace(/^\s*(?:Dear|Hi|Hello)\b.*$/gm, "");
+  // Only the resume counts: the profile's list can hold skills no resume of theirs shows.
+  const known = new Set(scanSkills(b.resume));
   const skills = scanSkills(text).filter((s) => !known.has(s)).map(skillName);
   const source = b.resume.replace(/[,\s]/g, "");
   const figures = [...new Set(text.match(/\$?\d[\d,.]*\+?\s?(?:%|k\b|m\b|million|billion|years?|x\b)?/gi) ?? [])]
     .map((f) => f.trim()).filter((f) => /\d{2}|%/.test(f) && !/^(?:19|20)\d{2}$/.test(f) && !source.includes(f.replace(/[,\s]/g, "")));
+  // Names of employers, titles and schools are written with capitals: two or more in a row that no source has.
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const sources = plain(kind === "resume" ? b.resume : `${b.resume} ${b.posting} ${b.title} ${b.company} ${b.location}`);
+  const names = [...new Set(text.split("\n").filter((l) => l !== l.toUpperCase()).join("\n").match(/\b[A-Z][\w&.'’-]*(?:[ \t]+(?:of[ \t]+)?[A-Z][\w&'’-]*)+/g) ?? [])]
+    .filter((n) => !/^(?:Best|Kind|Warm|Sincerely|Thank|Connection)\b/.test(n) && !sources.includes(plain(n)));
   const out: string[] = [];
+  if (names.length) out.push(`Mentions ${names.slice(0, 6).join(", ")}, which ${names.length === 1 ? "is" : "are"} not in your resume${kind === "resume" ? "" : " or the posting"}.`);
   if (skills.length) out.push(`Names ${skills.slice(0, 8).join(", ")}, which your resume does not show.`);
   if (figures.length) out.push(`Quotes ${figures.slice(0, 6).join(", ")}, which ${figures.length === 1 ? "is" : "are"} not in your resume.`);
   return out;

@@ -669,6 +669,41 @@ export function deleteClosedJobs(before: string, batch = 2000): number {
     AND id NOT IN (SELECT job_id FROM applications) AND id NOT IN (SELECT job_id FROM documents) LIMIT ?)`).run(before, batch).changes);
 }
 
+/** One job's text and the facts read from it, for reading it again under newer rules. */
+export type HeldPosting = { rowid: number; id: string; title: string; location: string; family: string | null; html: string; facts: string };
+export type PostingFacts = Pick<JobRow, "level" | "yearsMin" | "skills" | "sponsorship" | "eVerify" | "blocker" | "blockerText" | "evidence">;
+const FACTS = "json_array(level, years_min, json(skills), sponsorship, e_verify, blocker, blocker_text, json(evidence))";
+const factValues = (f: PostingFacts) => [f.level, f.yearsMin, f.skills, f.sponsorship, f.eVerify === null ? null : f.eVerify ? 1 : 0, f.blocker, f.blockerText, f.evidence];
+
+/** Open postings whose text is held: the given ones, or the next `limit` after a row. */
+export function heldPostings(which: string[] | { after: number; limit: number }): HeldPosting[] {
+  const columns = `SELECT rowid, id, title, location, family, description_html AS html, ${FACTS} AS facts FROM jobs`;
+  const open = "closed_at IS NULL AND description_html != ''";
+  if (Array.isArray(which)) return db().prepare(`${columns} WHERE id IN (${which.map(() => "?").join(",")}) AND ${open}`).all(...which) as unknown as HeldPosting[];
+  // Walked in the order the rows lie in the file: through an index, each text would be a read somewhere else.
+  return db().prepare(`${columns} NOT INDEXED WHERE rowid > ? AND ${open} ORDER BY rowid LIMIT ?`).all(which.after, which.limit) as unknown as HeldPosting[];
+}
+
+/** The best-scored jobs' ids, best first. */
+export function topScoredIds(limit: number): string[] {
+  return (db().prepare("SELECT job_id FROM matches ORDER BY score DESC LIMIT ?").all(limit) as Array<{ job_id: string }>).map((r) => r.job_id);
+}
+
+/** Writes facts that changed; returns the ids of the jobs they changed for, which have no score until scored again. */
+export function saveFacts(rows: Array<{ held: HeldPosting; facts: PostingFacts }>): string[] {
+  const changed = rows.filter((r) => JSON.stringify(factValues(r.facts)) !== r.held.facts);
+  if (!changed.length) return [];
+  const update = db().prepare("UPDATE jobs SET level = ?, years_min = ?, skills = ?, sponsorship = ?, e_verify = ?, blocker = ?, blocker_text = ?, evidence = ? WHERE id = ?");
+  const unscore = db().prepare("DELETE FROM matches WHERE job_id = ?");
+  transaction(() => {
+    for (const { held, facts } of changed) {
+      update.run(...factValues(facts).map((v) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v)) as Array<string | number | null>, held.id);
+      unscore.run(held.id);
+    }
+  });
+  return changed.map((r) => r.held.id);
+}
+
 /** What the scorer needs from every open posting. */
 type ScoringRow = Pick<JobRow, "id" | "title" | "family" | "level" | "yearsMin" | "skills" | "blocker" | "workModel" | "location">;
 
@@ -706,7 +741,8 @@ export function saveMatches(matches: Array<{ jobId: string; match: Match }>, rep
 
 const CARD_COLUMNS = `j.id, j.title, j.company, j.location, j.country, j.work_model, j.employment_type, j.level, j.years_min,
   j.pay_min, j.pay_max, j.pay_currency, j.pay_period, j.posted_at, j.first_seen_at, j.seen_new, j.url, j.ats, j.sponsorship, j.e_verify,
-  j.blocker, j.h1b_filings, j.cap_exempt, j.uk_sponsor, j.closed_at, j.description_html = '' AS unread, j.family, j.skills, m.score AS match_score, a.status AS status`;
+  j.blocker, j.h1b_filings, j.cap_exempt, j.uk_sponsor, j.closed_at, j.description_html = '' AS unread, json_extract(j.evidence, '$.perm') IS NOT NULL AS perm,
+  json_extract(j.evidence, '$.exportControl') IS NOT NULL AS export_control, j.family, j.skills, m.score AS match_score, a.status AS status`;
 
 let scorerCache: { key: string; scorer: Scorer } | null = null;
 
@@ -731,7 +767,7 @@ function card(r: Row): JobCard {
     postedAt: r.posted_at as string | null, firstSeenAt: r.first_seen_at as string, seenNew: r.seen_new === 1, url: r.url as string,
     ats: r.ats as Ats, unread: r.unread === 1, sponsorship: r.sponsorship as JobCard["sponsorship"],
     eVerify: r.e_verify === null ? null : r.e_verify === 1, blocker: r.blocker as JobCard["blocker"],
-    h1bFilings: r.h1b_filings as number, capExempt: r.cap_exempt === 1, ukSponsor: r.uk_sponsor === 1, closedAt: r.closed_at as string | null,
+    perm: r.perm === 1, exportControl: r.export_control === 1, h1bFilings: r.h1b_filings as number, capExempt: r.cap_exempt === 1, ukSponsor: r.uk_sponsor === 1, closedAt: r.closed_at as string | null,
     match: r.match_score === null || r.match_score === undefined ? null : matchOf(r),
     status: (r.status as TrackStatus | null) ?? null,
   };
@@ -950,10 +986,10 @@ export function feed(f: FeedFilter): Feed {
 }
 
 /** One posting's scoring facts, for scoring it against something other than the saved profile. */
-export function jobScoringFacts(id: string): Pick<JobRow, "title" | "family" | "level" | "yearsMin" | "skills" | "blocker"> | null {
-  const r = db().prepare("SELECT title, family, level, years_min, skills, blocker FROM jobs WHERE id = ?").get(id) as Row | undefined;
+export function jobScoringFacts(id: string): Pick<JobRow, "company" | "title" | "family" | "level" | "yearsMin" | "skills" | "blocker"> | null {
+  const r = db().prepare("SELECT company, title, family, level, years_min, skills, blocker FROM jobs WHERE id = ?").get(id) as Row | undefined;
   return r ? {
-    title: r.title as string, family: r.family as string | null, level: r.level as string | null,
+    company: r.company as string, title: r.title as string, family: r.family as string | null, level: r.level as string | null,
     yearsMin: r.years_min as number | null, skills: JSON.parse(r.skills as string) as string[], blocker: r.blocker as string | null,
   } : null;
 }

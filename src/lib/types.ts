@@ -144,7 +144,11 @@ export type JobCard = {
   unread: boolean;
   sponsorship: "yes" | "no" | null;
   eVerify: boolean | null;
-  blocker: "clearance" | "citizenship" | "no_sponsorship" | null;
+  blocker: "clearance" | "citizenship" | "no_sponsorship" | "restricted" | null;
+  /** The posting reads like the notice an employer must publish while filing for someone's green card. */
+  perm: boolean;
+  /** It names export-control rules (ITAR, EAR) without saying who may apply. */
+  exportControl: boolean;
   h1bFilings: number;
   capExempt: boolean;
   /** The employer is on the UK Home Office register of licensed sponsors (by name). */

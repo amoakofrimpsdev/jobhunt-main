@@ -28,6 +28,8 @@ const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fi
 const YEARS = /(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen)\s*(?:\(\d{1,2}\)\s*)?(?:\+|plus)?\s*(?:(?:-|–|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b/gi;
 const EXPERIENCE_AFTER = /^[^.;\n]{0,90}?\b(?:experience|exp\b|expertise|background|working|track\s+record|hands[- ]on|in\s+an?\s|in\s+the\s|as\s+an?\s|of\s+\w+ing\b)/i;
 const NOT_EXPERIENCE = /\b(?:age|aged|older|old|vest\w*|over\s+the\s+(?:next|last|past)|for\s+(?:over|more\s+than|nearly|almost)|in\s+business|founded|history|anniversary|warranty|contract\s+term)\s*$/i;
+// "With over 20 years of experience, we..." is the company talking about itself.
+const BOAST = /\b(?:over|more\s+than|nearly|almost)\s*$|\b(?:we|our|company|firm|team|combined|collective|founded)\b[^.\n]{0,60}$/i;
 const PREFERRED = /\b(?:prefer(?:red|ably)?|nice[- ]to[- ]have|a\s+plus|bonus|ideally|desired)\b/i;
 
 /** The years of experience a posting asks for: the first required figure, else the first preferred one. */
@@ -39,6 +41,8 @@ export function yearsRequired(text: string): { min: number; evidence: string } |
     const end = m.index + m[0].length;
     if (!EXPERIENCE_AFTER.test(text.slice(end, end + 110))) continue;
     if (NOT_EXPERIENCE.test(text.slice(Math.max(0, m.index - 40), m.index))) continue;
+    const before = text.slice(Math.max(0, m.index - 80), m.index);
+    if (n >= 10 && BOAST.test(before) && !/\b(?:you|candidate|applicant|must|require\w*|minimum)\b/i.test(before)) continue;
     const lineStart = text.lastIndexOf("\n", m.index) + 1;
     const lineEnd = text.indexOf("\n", end);
     const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd).trim();

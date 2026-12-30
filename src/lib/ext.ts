@@ -9,7 +9,8 @@ import { startRefresh, toJobRow } from "./ingest";
 import { scoreRows } from "./ingest";
 import { listResumes, resumeFits } from "./resumes";
 import { detectBoard } from "./sources";
-import { addBoard, db, directory, getMeta, jobDetail, jobScoringFacts, manualBoard, saveBoardListing, setMeta, track } from "./store";
+import { addBoard, cardsById, db, directory, getMeta, jobDetail, jobScoringFacts, manualBoard, saveBoardListing, setMeta, track } from "./store";
+import type { TrackStatus } from "./types";
 
 export function extToken(): string {
   let token = getMeta<string | null>("extToken", null);
@@ -104,11 +105,28 @@ export function resumeFile(id: string): { name: string; mime: string; base64: st
 export function recordAnswers(items: Array<{ key?: unknown; label?: unknown; value?: unknown; kind?: unknown }>, site: string): number {
   let saved = 0;
   for (const it of items.slice(0, 200)) {
+    // An older copy of the extension may still send a visa answer in a form's own words: only Yes or No is general.
+    if ((it.key === "work_authorized" || it.key === "needs_sponsorship") && !/^(?:yes|no)$/i.test(String(it.value).trim())) continue;
     if (typeof it.key !== "string" || typeof it.label !== "string" || typeof it.value !== "string" || !it.value.trim()) continue;
     saveAnswer({ key: it.key, label: it.label, value: it.value, kind: typeof it.kind === "string" ? it.kind : "text", site });
     saved++;
   }
   return saved;
+}
+
+/** Marks a job applied, unless it is already further along. `previous` is what Undo puts back. */
+export function markApplied(jobId: string): { ok: true; changed: boolean; previous: TrackStatus | null } | null {
+  const job = cardsById([jobId])[0];
+  if (!job) return null;
+  const changed = job.status === null || job.status === "saved";
+  if (changed) track(jobId, "applied");
+  return { ok: true, changed, previous: job.status };
+}
+
+/** Takes back markApplied: only a job that still says applied, and only to not tracked or saved. */
+export function undoApplied(jobId: string, previous: unknown): boolean {
+  if (cardsById([jobId])[0]?.status !== "applied") return false;
+  return track(jobId, previous === "saved" ? "saved" : null);
 }
 
 export function noteUsed(keys: string[]): void {

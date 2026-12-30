@@ -31,6 +31,8 @@ export function VisaBadges({ job }: { job: Job }) {
       {job.blocker && (
         <span className="badge badge-coral"><ShieldAlert size={12} />{BLOCKER_LABEL[job.blocker]}</span>
       )}
+      {job.perm && <span className="badge badge-coral" title="Employers must publish this kind of notice while filing for an employee's green card. The job is usually already that person's.">Likely a green card notice</span>}
+      {job.exportControl && !job.blocker && <span className="badge badge-ochre" title="The posting names ITAR or EAR rules but not who may apply. Ask the recruiter whether someone on your visa can be hired.">Export control: ask first</span>}
       {job.unread && !job.blocker && (
         <span className="badge !bg-transparent ring-1 ring-inset ring-hairline" title="Jobhunt has the title and place but has not read this posting's text yet, so it cannot say whether it rules out sponsorship. Opening the job reads it.">
           <ShieldQuestion size={12} />Requirements not read yet

@@ -504,7 +504,7 @@ pallet_jack | Pallet jack | skill | logistics,retail,manufacturing | pallet jack
 reach_truck | Reach truck | skill | logistics | reach truck, reach trucks, reach lift | forklift, order_picker_truck
 order_picker_truck | Order picker truck | skill | logistics | order picker truck, cherry picker, stock picker, turret truck | reach_truck, forklift
 order_picking | Order picking and packing | skill | logistics,retail | order picking, picking and packing, pick and pack, picking orders, packing orders, order fulfillment, order selection |
-shipping_receiving | Shipping and receiving | skill | logistics,manufacturing,retail | shipping and receiving, shipping & receiving, receiving, receiving shipments, shipping, preparing shipments, bill of lading, bills of lading, bol |
+shipping_receiving | Shipping and receiving | skill | logistics,manufacturing,retail | shipping and receiving, shipping & receiving, receiving shipments, preparing shipments, bill of lading, bills of lading, bol |
 loading | Loading and unloading | skill | logistics,driving,retail | loading and unloading, loading/unloading, load and unload, unloading trucks, loading trucks, unloading freight, trailer loading |
 material_handling | Material handling | skill | logistics,manufacturing,construction | material handling, materials handling, handling materials, moving materials |
 rf_scanner | RF scanners | tool | logistics,retail | rf scanner, rf scanners, rf gun, rf guns, handheld scanner, handheld scanners, barcode scanner, barcode scanners, scan guns |

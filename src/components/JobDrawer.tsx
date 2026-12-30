@@ -13,6 +13,9 @@ const EVIDENCE_LABEL: Record<string, string> = {
   clearanceRequired: "On clearance",
   usCitizenOnly: "On citizenship",
   eVerify: "On E-Verify",
+  restricted: "On who may apply",
+  exportControl: "Export-control rules apply, ask who can be hired",
+  perm: "Looks like a notice for a green card filing, not an open job",
   years: "On experience",
 };
 

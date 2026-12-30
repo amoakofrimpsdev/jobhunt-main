@@ -19,11 +19,17 @@ export function scorerFor(profile: Profile): Scorer {
 }
 
 const WEIGHT = { role: 0.45, skills: 0.35, level: 0.2 } as const;
+/** Bumped when the formula changes: every job is then scored again (rescore in src/lib/ingest.ts). */
+export const SCORE_VERSION = 2;
+// How much a posting must say before its skills count in full. A posting that names three skills, all of them yours,
+// says little: it is held near this middling score, and one that names ten can climb.
+const SKILL_PRIOR = { score: 45, weight: 6 } as const;
 const ORD: Record<Level, number> = { intern: 0, entry: 1, mid: 2, senior: 3, staff: 4, manager: 4, director: 5, exec: 6 };
 const BLOCKER_WORDS: Record<string, string> = {
   no_sponsorship: "The posting says it does not sponsor visas",
   citizenship: "The posting asks for US citizenship",
   clearance: "The posting asks for a security clearance",
+  restricted: "The posting is open to US persons only, or not to people on OPT or CPT",
 };
 
 export function bandFor(score: number): Band {
@@ -36,11 +42,14 @@ function rolePart(s: Scorer, job: ScoredJob): MatchPart {
   const words = new Set(titleWords(job.title));
   let best = -1;
   for (const t of s.targets) {
-    const overlap = t.words.filter((w) => words.has(w)).length / t.words.length;
+    const hits = t.words.filter((w) => words.has(w)).length;
+    const overlap = hits / t.words.length;
+    // "Software Engineer, Radar Firmware" is a narrower job than "Software Engineer".
+    const extra = Math.min(15, 5 * (words.size - hits));
     let score: number, reason: string;
     if (t.family && job.family && t.family === job.family) {
-      score = 60 + 40 * overlap;
-      reason = overlap === 1 ? `The title matches your target “${t.title}”.` : `Same kind of work as your target “${t.title}” (${familyLabel(job.family)}).`;
+      score = 60 + 40 * overlap - extra;
+      reason = overlap === 1 ? (extra ? `The title has your target “${t.title}” in it, with a speciality of its own.` : `The title matches your target “${t.title}”.`) : `Same kind of work as your target “${t.title}” (${familyLabel(job.family)}).`;
     } else if (t.family && job.family) {
       const rel = familyRelatedness(t.family, job.family);
       score = 20 + 50 * rel + 15 * overlap;
@@ -72,8 +81,9 @@ function skillsPart(s: Scorer, job: ScoredJob): { part: MatchPart; matched: stri
     const near = [...s.skills].find((mine) => skillsRelated(mine, skill));
     if (near) { close.push(`${skillName(skill)} (you have ${skillName(near)})`); got += w / 2; } else missing.push(skill);
   });
-  part.score = Math.round((100 * got) / total);
+  part.score = Math.round((100 * got + SKILL_PRIOR.score * SKILL_PRIOR.weight) / (total + SKILL_PRIOR.weight));
   part.reasons.push(`You have ${matched.length} of the ${asked.length} skills the posting names most.`);
+  if (asked.length < 6) part.reasons.push("It names only a few, so this part is held near the middle.");
   if (close.length) part.reasons.push(`Close: ${close.slice(0, 3).join(", ")}.`);
   return { part, matched, missing };
 }
@@ -94,9 +104,10 @@ function levelPart(s: Scorer, job: ScoredJob): MatchPart {
   }
   if (jobLevel !== null && s.level !== null) {
     const diff = ORD[jobLevel] - ORD[s.level];
-    const byLevel = diff === 0 ? 100 : diff === 1 ? 70 : diff === 2 ? 35 : diff >= 3 ? 15 : diff === -1 ? 85 : diff === -2 ? 55 : 35;
+    // An internship is for someone still studying, so it is not a small step down.
+    const byLevel = jobLevel === "intern" && diff < 0 ? 25 : diff === 0 ? 100 : diff === 1 ? 70 : diff === 2 ? 35 : diff >= 3 ? 15 : diff === -1 ? 85 : diff === -2 ? 55 : 35;
     score = Math.min(score, byLevel);
-    part.reasons.push(diff === 0
+    part.reasons.push(jobLevel === "intern" && diff < 0 ? "An internship: most are open only to current students." : diff === 0
       ? `${LEVEL_LABEL[jobLevel]} role, the level you are at.`
       : diff > 0 ? `${LEVEL_LABEL[jobLevel]} role, above your level (${LEVEL_LABEL[s.level]}).` : `${LEVEL_LABEL[jobLevel]} role, below your level (${LEVEL_LABEL[s.level]}).`);
   }

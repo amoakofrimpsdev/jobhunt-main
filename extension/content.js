@@ -18,10 +18,17 @@
   const KNOWN = /greenhouse\.io|lever\.co|ashbyhq\.com|myworkday|icims\.com|smartrecruiters\.com|workable\.com|bamboohr\.com|jobvite\.com|oraclecloud\.com|taleo\.net|recruitee\.com|applytojob\.com|breezy\.hr|rippling\.com|jobs\.personio\.(?:de|com)|teamtailor\.com|jobs\.nhs\.uk/;
   const inFrame = window.top !== window;
   let fields = E.scan();
+
+  // An application the person sent: remembered for this tab when they press Submit, because the confirmation is often
+  // a new page. It counts as applied only once a page says so, never on the press alone.
+  const SENT = "jobhunt-sent";
+  const readSent = () => { try { const p = JSON.parse(sessionStorage.getItem(SENT) || "null"); return p && Date.now() - p.at < 600000 ? p : null; } catch { return null; } };
+  const pageText = () => document.body?.innerText || "";
+
   if (inFrame) {
     // An embedded frame gets the panel only when the frame itself holds the form, which may render a moment late.
-    for (let i = 0; i < 12 && !E.looksLikeApplication(fields); i++) { await new Promise((r) => setTimeout(r, 500)); fields = E.scan(); }
-    if (!E.looksLikeApplication(fields)) return;
+    for (let i = 0; i < 12 && !E.looksLikeApplication(fields) && !readSent(); i++) { await new Promise((r) => setTimeout(r, 500)); fields = E.scan(); }
+    if (!E.looksLikeApplication(fields) && !readSent()) return;
   }
   window.__jobhuntPanel = { open() { void act("open", {}); } };
 
@@ -29,7 +36,7 @@
   const state = {
     // "pill": only the pill is on the page (the side panel, if open, shows the rest). "card": the floating fallback.
     mode: "pill", status: null, ctx: null, error: "", busy: "", results: null, resumeId: "",
-    recorded: 0, demographics: false, saved: null, applied: false, filledOnce: false,
+    recorded: 0, demographics: false, saved: null, applied: false, undo: null, filledOnce: false,
   };
   const seen = new WeakSet();
 
@@ -37,8 +44,8 @@
   const snapshot = () => ({
     frame, url: location.href, isForm: E.looksLikeApplication(fields), status: state.status, ctx: state.ctx, error: state.error,
     busy: state.busy, resumeId: state.resumeId, recorded: state.recorded, demographics: state.demographics, saved: state.saved,
-    applied: state.applied, filledOnce: state.filledOnce,
-    results: state.results && state.results.map((r) => ({ label: r.label, kind: r.kind, status: r.status, value: String(r.value || "").slice(0, 160) })),
+    applied: state.applied, undo: !!state.undo, filledOnce: state.filledOnce,
+    results: state.results && state.results.map((r) => ({ label: r.label, kind: r.kind, status: r.status, check: r.check, value: String(r.value || "").slice(0, 160) })),
   });
 
   // ---------------------------------------------------------------- what is drawn on the page
@@ -69,7 +76,7 @@
     }
     const score = state.ctx?.job?.score;
     const todo = state.results ? state.results.filter((r) => r.status === "needs" || r.status === "suggest").length : null;
-    const words = todo !== null ? `${todo} left for you` : E.looksLikeApplication(fields) ? "Fill with Jobhunt" : "Jobhunt";
+    const words = state.applied ? "Marked as applied" : todo !== null ? `${todo} left for you` : E.looksLikeApplication(fields) ? "Fill with Jobhunt" : "Jobhunt";
     mount.innerHTML = `<button class="pill" data-a="open" title="Open Jobhunt beside this page">${V.MARK}${words}${score != null ? `<span class="n">${score}%</span>` : ""}</button>`;
   }
 
@@ -178,6 +185,34 @@
     update();
   }
 
+  async function markApplied(jobId) {
+    const r = await api("applied", "POST", { jobId });
+    state.applied = r.ok;
+    state.undo = r.ok && r.data.changed ? { jobId, status: r.data.previous } : null;
+    if (!r.ok) state.error = r.error;
+    update();
+  }
+
+  function onSubmit() {
+    if (!state.ctx?.job || !E.looksLikeApplication(fields)) return;
+    // A page that already thanks people for applying cannot be read as a confirmation afterwards.
+    if (E.saysSubmitted(pageText())) return;
+    try { sessionStorage.setItem(SENT, JSON.stringify({ jobId: state.ctx.job.id, at: Date.now() })); } catch { /* storage is off: the button is still there */ }
+  }
+
+  async function checkSent() {
+    const sent = readSent();
+    if (!sent || state.applied || !E.saysSubmitted(pageText())) return;
+    sessionStorage.removeItem(SENT);
+    await markApplied(sent.jobId);
+  }
+
+  document.addEventListener("submit", onSubmit, true);
+  document.addEventListener("click", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button, input[type=submit], [role=button]") : null;
+    if (b && /^(?:submit|send)\b/i.test((b.textContent || b.value || "").trim())) onSubmit();
+  }, true);
+
   /** Everything the panel can ask for, whether it is the side panel or the card on the page. */
   async function act(name, p) {
     switch (name) {
@@ -200,9 +235,12 @@
       case "save": return saveJob();
       case "applied": {
         if (!state.ctx?.job) return;
-        const r = await api("applied", "POST", { jobId: state.ctx.job.id });
-        state.applied = r.ok;
-        if (!r.ok) state.error = r.error;
+        return markApplied(state.ctx.job.id);
+      }
+      case "undo": {
+        if (!state.undo) return;
+        const r = await api("undo-applied", "POST", state.undo);
+        if (r.ok) { state.applied = false; state.undo = null; } else state.error = r.error;
         return update();
       }
       case "resume": state.resumeId = p.id; return update();
@@ -259,7 +297,8 @@
   new MutationObserver(() => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (location.href !== lastUrl) { lastUrl = location.href; state.results = null; state.saved = null; state.applied = false; if (state.status?.paired) await loadContext(); }
+      if (location.href !== lastUrl) { lastUrl = location.href; state.results = null; state.saved = null; state.applied = false; state.undo = null; if (state.status?.paired) await loadContext(); }
+      await checkSent();
       const now = E.scan();
       const fresh = now.filter((f) => !seen.has(f.el));
       const wasForm = E.looksLikeApplication(fields);
@@ -271,6 +310,7 @@
 
   document.documentElement.appendChild(host);
   draw();
+  void checkSent();
   // On a known application site the pill shows the match straight away; elsewhere it waits to be asked.
   if (E.looksLikeApplication(fields) || KNOWN.test(location.host)) void connect();
 })();
