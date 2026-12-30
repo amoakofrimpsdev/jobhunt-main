@@ -187,13 +187,14 @@ Useful commands:
 | `npm test` | The test suite (about a second; nothing touches your database or the network) |
 | `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
 | `npm run dmg` | The Mac disk image and the extension zip, in `dist/` |
+| `npm run exe` | The Windows zip, in `dist/` (after `npm run dmg` once) |
 
 Built with Next.js 16, React 19, Tailwind CSS 4, Node's built-in SQLite and Tauri 2.
 
 ## Tests
 
 ```bash
-npm test            # 84 tests, about five seconds
+npm test            # 85 tests, about five seconds
 npm run test:perf   # the bottleneck report, about a minute
 ```
 
@@ -232,12 +233,13 @@ This is a personal project, built quickly. What has and has not been exercised b
 | Claude Desktop connector | Tested over its protocol end to end; opening Claude Desktop with the request filled in is untested |
 | Marking applied by itself | Tested on a made-up form, not on a real submission |
 | Mac app | Built and run on Apple silicon only |
+| Windows app | Built on a Mac. `.github/workflows/windows.yml` opens it on a real Windows computer (`tests/windows/smoke.mjs`); notifications and showing a file in File Explorer are not covered |
 
 Not built yet:
 
 - Readers for the EU hosts of Greenhouse and Lever, and for Personio, Recruitee and SmartRecruiters.
 - Importing LinkedIn connections.
-- Windows and Linux builds of the desktop app.
+- A Linux build of the desktop app, and a signed Windows installer.
 
 ## Credits
 

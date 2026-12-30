@@ -49,6 +49,10 @@ if [ -d "$OUT/app/.next/node_modules" ]; then
     cp -R "$target" "$link"
   done
 fi
+# The build writes this computer's folder, and with it the person's user name, into two files.
+sed -i.bak "s|$ROOT|.|g" "$OUT/app/server.js" "$OUT/app/.next/required-server-files.json"
+rm "$OUT/app/server.js.bak" "$OUT/app/.next/required-server-files.json.bak"
+if grep -rlF "$ROOT" "$OUT/app"; then echo "This computer's folder is still named in the files above." >&2; exit 1; fi
 # Image resizing's native library is built for this Mac; Jobhunt does not resize images.
 rm -rf "$OUT/app/node_modules/@img"
 find "$OUT/app" -name "*.node" -print | grep . && { echo "A native module for this Mac is in the app tree; it would not load on Windows." >&2; exit 1; } || true
@@ -67,6 +71,8 @@ cp "$WORK/$WIN_NAME/node.exe" "$OUT/Jobhunt.exe"
 # Node's own signature would no longer match once the launcher is added: it is taken off first.
 node "$ROOT/scripts/strip-pe-signature.mjs" "$OUT/Jobhunt.exe"
 "$ROOT/node_modules/.bin/postject" "$OUT/Jobhunt.exe" NODE_SEA_BLOB "$WORK/sea-prep.blob" --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 >/dev/null
+# After the launcher is in, never before: postject misreads an .exe whose resources were rewritten and breaks it.
+node "$ROOT/scripts/name-exe.mjs" "$OUT/Jobhunt.exe" "$VERSION" "$ROOT/desktop/src-tauri/icons/icon.ico"
 
 echo "==> README and extension"
 sed 's/$/\r/' "$ROOT/desktop/windows/README.txt" > "$OUT/README.txt"

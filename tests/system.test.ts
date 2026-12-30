@@ -258,3 +258,18 @@ test("the Claude Desktop connector's tools answer from the database", async () =
 after(() => {
   store?.db().close();
 });
+
+test("on Windows, the connector goes where a packaged Claude Desktop reads, and to the usual folder otherwise", async () => {
+  const { mkdirSync, mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { windowsClaudeFolder } = await import("../src/lib/connector");
+  const dir = mkdtempSync(join(tmpdir(), "jobhunt-claude-"));
+  const local = join(dir, "Local"), roaming = join(dir, "Roaming");
+  assert.equal(windowsClaudeFolder(local, roaming), join(roaming, "Claude"));
+  mkdirSync(join(local, "Packages", "Claude_abc"), { recursive: true });
+  assert.equal(windowsClaudeFolder(local, roaming), join(roaming, "Claude"));
+  const own = join(local, "Packages", "Claude_abc", "LocalCache", "Roaming", "Claude");
+  mkdirSync(own, { recursive: true });
+  assert.equal(windowsClaudeFolder(local, roaming), own);
+});
